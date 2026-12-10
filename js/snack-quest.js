@@ -69,7 +69,7 @@ function levelData(level) {
   const offset = level % 3;
   for (let i = 0; i < 9; i += 1) {
     const x = 285 + i * 240;
-    const y = 405 - ((i + offset) % 3) * 38;
+    const y = 430 - ((i + offset) % 3) * 15;
     const width = 132 + ((i + level) % 2) * 28;
     platforms.push({ x, y, w: width, h: 19 });
     snacks.push({ id: i, x: x + width / 2, y: y - 43, kind: i % 4 });

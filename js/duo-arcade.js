@@ -190,7 +190,7 @@ export function mountDuoArcade(container, ctx = {}) {
         '</section>' +
         (notice ? '<div class="duo-notice" role="status">' + escapeHtml(notice) + '</div>' : '') +
         '<section class="duo-town-map-section">' +
-          '<div class="duo-section-head"><div><span class="duo-kicker">EXPLORE THE NEIGHBOURHOOD</span><h2>Choose a place to visit</h2></div><span class="duo-count">6 places to explore</span></div>' +
+          '<div class="duo-section-head"><div><span class="duo-kicker">EXPLORE THE NEIGHBOURHOOD</span><h2>Choose a place to visit</h2></div><span class="duo-count">7 places to explore</span></div>' +
           '<div class="duo-town-map"><div class="duo-town-path path-one"></div><div class="duo-town-path path-two"></div>' +
             '<div class="duo-town-place-grid">' + places + '</div>' +
             '<span class="duo-town-map-stamp stamp-one">✦</span><span class="duo-town-map-stamp stamp-two">✿</span>' +
