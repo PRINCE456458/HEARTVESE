@@ -6,6 +6,60 @@ import { soundEngine } from '../audio.js';
 const SAVE_KEY = 'heartverse_lost_galaxy_v1';
 const SETTINGS_KEY = 'heartverse_lost_galaxy_settings_v1';
 
+let threeLoadPromise = null;
+
+function loadThreeGlobal() {
+  if (window.THREE?.WebGLRenderer) return Promise.resolve(window.THREE);
+  if (threeLoadPromise) return threeLoadPromise;
+
+  const sources = [
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+    'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+  ];
+
+  threeLoadPromise = new Promise((resolve, reject) => {
+    let sourceIndex = 0;
+    const tryNextSource = () => {
+      if (window.THREE?.WebGLRenderer) {
+        resolve(window.THREE);
+        return;
+      }
+      if (sourceIndex >= sources.length) {
+        reject(new Error('The 3D graphics library could not be loaded. Check your internet connection and retry.'));
+        return;
+      }
+
+      const script = document.createElement('script');
+      script.src = sources[sourceIndex++];
+      script.async = true;
+      let settled = false;
+      const finish = (loaded) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeoutId);
+        script.onload = null;
+        script.onerror = null;
+        if (loaded && window.THREE?.WebGLRenderer) {
+          resolve(window.THREE);
+          return;
+        }
+        script.remove();
+        tryNextSource();
+      };
+      const timeoutId = window.setTimeout(() => finish(false), 7000);
+      script.onload = () => finish(true);
+      script.onerror = () => finish(false);
+      document.head.appendChild(script);
+    };
+    tryNextSource();
+  }).catch((error) => {
+    threeLoadPromise = null;
+    throw error;
+  });
+
+  return threeLoadPromise;
+}
+
 export function getDefault3DSave() {
   return {
     started: false,
@@ -71,6 +125,8 @@ export function mountLostGalaxy3D(container, ctx) {
   let settings = loadSettings();
   let engine = null;
   let achTimeout = null;
+  let disposed = false;
+  let loadToken = 0;
 
   container.innerHTML = `
     <div class="g3d-shell">
@@ -164,8 +220,10 @@ export function mountLostGalaxy3D(container, ctx) {
     `;
   };
 
-  const ensureEngine = () => {
+  const ensureEngine = async () => {
     if (engine) return true;
+    await loadThreeGlobal();
+    if (disposed) return false;
     engine = new LostGalaxyEngine({
       canvas,
       saveState,
@@ -255,7 +313,7 @@ export function mountLostGalaxy3D(container, ctx) {
       },
     });
 
-    return engine.init(
+    const initialized = engine.init(
       {
         joystickZone: container.querySelector('#g3d-joystick'),
         joystickKnob: container.querySelector('#g3d-joystick-knob'),
@@ -265,10 +323,18 @@ export function mountLostGalaxy3D(container, ctx) {
       },
       settings
     );
+    if (!initialized) {
+      try { engine.dispose(); } catch (disposeError) { console.warn('Galaxy3D cleanup after initialization failure:', disposeError); }
+      engine = null;
+    }
+    return initialized;
   };
 
-  const launchLevel = (levelId) => {
+  const launchLevel = async (levelId) => {
     const level = GALAXY3D_LEVELS.find((l) => l.id === levelId) || GALAXY3D_LEVELS[0];
+    const token = ++loadToken;
+    const isCurrentLaunch = () => !disposed && token === loadToken;
+
     soundEngine.playSfx('unlock');
     hud.classList.add('is-hidden');
     showOverlay(`
@@ -277,29 +343,64 @@ export function mountLostGalaxy3D(container, ctx) {
         <h2 class="g3d-title">${escapeHtml(level.name)}</h2>
         <p class="g3d-subtitle">${escapeHtml(level.lore)}</p>
         <div class="g3d-loader-bar"><div id="g3d-load-fill" class="g3d-loader-fill"></div></div>
-        <span class="field-hint">Materializing terrain, waterfalls &amp; starlight...</span>
+        <span id="g3d-load-status" class="field-hint">Loading 3D graphics engine...</span>
       </div>
     `);
 
-    const fill = overlay.querySelector('#g3d-load-fill');
-    window.setTimeout(() => { if (fill) fill.style.width = '55%'; }, 80);
+    const setLoadingState = (percent, message) => {
+      if (!isCurrentLaunch()) return;
+      const fill = overlay.querySelector('#g3d-load-fill');
+      const status = overlay.querySelector('#g3d-load-status');
+      if (fill) fill.style.width = `${percent}%`;
+      if (status) status.textContent = message;
+    };
 
-    window.setTimeout(() => {
-      if (!ensureEngine()) return;
+    try {
+      setLoadingState(18, 'Loading 3D graphics engine...');
+      const ready = await ensureEngine();
+      if (!ready || !isCurrentLaunch()) return;
+
+      setLoadingState(58, 'Building the planet and placing starlight...');
+      await new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+      if (!isCurrentLaunch() || !engine) return;
+
+      engine.loadLevel(level.id - 1, false);
       saveState.started = true;
       saveState.currentLevel = level.id;
       save3DSave(saveState);
 
-      engine.loadLevel(level.id - 1, false);
-      if (fill) fill.style.width = '100%';
+      setLoadingState(100, 'Almost ready...');
+      await new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+      if (!isCurrentLaunch() || !engine) return;
 
-      window.setTimeout(() => {
-        hideOverlay();
-        hud.classList.remove('is-hidden');
-        engine.start();
-        engine.setPaused(false);
-      }, 260);
-    }, 280);
+      hideOverlay();
+      hud.classList.remove('is-hidden');
+      engine.start();
+      engine.setPaused(false);
+    } catch (error) {
+      console.error('The Lost Galaxy could not load:', error);
+      if (!isCurrentLaunch()) return;
+
+      if (engine) {
+        try { engine.dispose(); } catch (disposeError) { console.warn('Galaxy3D cleanup failed:', disposeError); }
+        engine = null;
+      }
+      hud.classList.add('is-hidden');
+      const message = error instanceof Error ? error.message : 'An unexpected error occurred while preparing the 3D world.';
+      showOverlay(`
+        <div class="glass-card g3d-menu-card anim-pop">
+          <span class="section-kicker">COULD NOT START THE 3D WORLD</span>
+          <h2 class="g3d-title">Let's try again</h2>
+          <p class="g3d-subtitle">${escapeHtml(message)}</p>
+          <div class="g3d-menu-buttons">
+            <button id="g3d-load-retry" type="button" class="btn-glow btn-primary-glow">Retry Loading</button>
+            <button id="g3d-load-menu" type="button" class="btn-glass">Back to Galaxy Menu</button>
+          </div>
+        </div>
+      `);
+      overlay.querySelector('#g3d-load-retry')?.addEventListener('click', () => launchLevel(level.id));
+      overlay.querySelector('#g3d-load-menu')?.addEventListener('click', renderMainMenu);
+    }
   };
 
   const openPauseMenu = () => {
@@ -481,6 +582,8 @@ export function mountLostGalaxy3D(container, ctx) {
   };
 
   const exit3D = () => {
+    disposed = true;
+    loadToken += 1;
     soundEngine.playSfx('soft');
     if (engine) {
       engine.dispose();
@@ -495,6 +598,8 @@ export function mountLostGalaxy3D(container, ctx) {
   renderMainMenu();
 
   return () => {
+    disposed = true;
+    loadToken += 1;
     clearTimeout(achTimeout);
     if (engine) {
       engine.dispose();

@@ -60,10 +60,9 @@ export class LostGalaxyEngine {
     }
     try {
       const test = document.createElement('canvas');
-      const ok = Boolean(
-        window.WebGLRenderingContext && (test.getContext('webgl') || test.getContext('experimental-webgl'))
-      );
-      if (!ok) throw new Error('WebGL unavailable');
+      const gl = test.getContext('webgl2') || test.getContext('webgl') || test.getContext('experimental-webgl');
+      if (!gl) throw new Error('WebGL unavailable');
+      gl.getExtension?.('WEBGL_lose_context')?.loseContext();
 
       this.renderer = new this.THREE.WebGLRenderer({
         canvas: this.canvas,
@@ -77,9 +76,10 @@ export class LostGalaxyEngine {
 
     this.applyQuality(settings?.quality || 'high');
     this.scene = new this.THREE.Scene();
+    const initialRect = this.canvas.getBoundingClientRect();
     this.camera = new this.THREE.PerspectiveCamera(
       60,
-      Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight),
+      Math.max(1, initialRect.width || window.innerWidth) / Math.max(1, initialRect.height || window.innerHeight),
       0.1,
       400
     );
@@ -97,11 +97,18 @@ export class LostGalaxyEngine {
 
     this._onResize = () => {
       if (!this.renderer || !this.camera) return;
-      this.camera.aspect = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight);
+      const rect = this.canvas.getBoundingClientRect();
+      const width = Math.max(1, rect.width || window.innerWidth);
+      const height = Math.max(1, rect.height || window.innerHeight);
+      this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
       this.applyQuality(this.quality);
     };
     window.addEventListener('resize', this._onResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      this._resizeObserver = new ResizeObserver(this._onResize);
+      this._resizeObserver.observe(this.canvas);
+    }
 
     return true;
   }
@@ -110,8 +117,11 @@ export class LostGalaxyEngine {
     this.quality = q === 'low' ? 'low' : 'high';
     if (!this.renderer) return;
     const cap = this.quality === 'high' ? 1.75 : 1.0;
+    const rect = this.canvas.getBoundingClientRect();
+    const width = Math.max(1, rect.width || window.innerWidth);
+    const height = Math.max(1, rect.height || window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
-    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer.setSize(width, height, false);
     this.renderer.shadowMap.enabled = this.quality === 'high';
   }
 
@@ -622,6 +632,7 @@ export class LostGalaxyEngine {
     this.running = false;
     if (this.rafId) cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this._onResize);
+    this._resizeObserver?.disconnect();
     this.controls?.dispose();
     this.world?.dispose();
     this.clearParticles();
