@@ -67,6 +67,7 @@
       <button class="door-card" data-door="puzzles"><span class="door-number">03</span><span class="door-icon">◇</span><strong>Puzzle world</strong><small>Give your brain a hug</small><span class="door-status">OPEN DOOR ↗</span></button>
       <button class="door-card" data-door="notes"><span class="door-number">04</span><span class="door-icon">♡</span><strong>Little things</strong><small>Small notes, warm feelings</small><span class="door-status">OPEN DOOR ↗</span></button>
       <button class="door-card wide-door" data-door="garden"><span class="door-number">05</span><span class="door-icon">✿</span><strong>Secret garden</strong><small>Collect stars and grow something beautiful</small><span class="door-status">OPEN DOOR ↗</span></button>
+      <button class="door-card" data-door="game3d"><span class="door-number">06</span><span class="door-icon">✧</span><strong>Crystal Isles 3D</strong><small>Explore a floating world</small><span class="door-status">ENTER 3D WORLD ↗</span></button>
     </div>
     <div class="mood-strip glass"><div><span class="mood-icon">☾</span><div><strong>How are you feeling?</strong><small>Pick a mood for a tiny surprise.</small></div></div><button class="text-btn" id="moodBtn">Choose a mood →</button></div>
   </section>
@@ -117,6 +118,15 @@
     </div><div class="glass mood-result hidden" id="moodResult"><span class="result-spark">✦</span><h3 id="moodTitle"></h3><p id="moodMessage"></p><button class="text-btn" id="moodAgain">Choose another mood ↗</button></div></div>
   </section>
 
+  <section class="screen game3d-screen" id="game3d">
+    <div class="subnav"><button class="back-btn" data-back>← Universe</button><span class="eyebrow">DOOR 06 / CRYSTAL ISLES 3D</span></div>
+    <div class="game3d-heading"><div><h2>Crystal <em>Isles.</em></h2><p class="muted">Explore the floating island. Collect all 8 light crystals to awaken the portal.</p></div><div class="game3d-score glass"><span>CRYSTALS</span><strong id="crystalScore">0 / 8</strong></div></div>
+    <div class="crystal-game-frame"><div id="crystalGameCanvas"></div><div class="crystal-game-overlay"><span id="crystalGameHint">WASD / ARROWS TO MOVE · SPACE TO JUMP · DRAG TO LOOK</span><button id="crystalReset" class="outline-btn">↻ Restart</button></div>
+      <div class="crystal-touch" id="crystalTouch"><button data-move="forward">↑</button><button data-move="left">←</button><button data-move="back">↓</button><button data-move="right">→</button><button data-move="jump">JUMP</button></div>
+    </div>
+    <p class="game3d-footnote">Tip: crystals glow around the island. The portal is waiting at the far side.</p>
+  </section>
+
   <section class="screen" id="final">
     <div class="final-scene"><div class="eyebrow">YOU FOUND THE SECRET</div><div class="gift-wrap" id="giftWrap"><div class="gift-glow"></div><div class="gift-box"><div class="gift-ribbon-v"></div><div class="gift-ribbon-h"></div><div class="gift-lid"><div class="bow">♡</div></div></div></div><h2>A little something<br><em>just for you.</em></h2><p class="lead" id="finalMessage">Thank you for exploring this little universe.</p><div class="final-actions"><button class="primary" id="openGift">Open your surprise ✦</button><button class="outline-btn hidden" id="replayBtn">Explore again ↻</button></div><p class="signature" id="signature">Made with care, just for you.</p></div>
   </section>
@@ -133,6 +143,6 @@
   <button class="outline-btn full" id="creatorExit">Lock creator mode</button>
 </div></div></div>
 <div class="modal-backdrop hidden" id="lightbox"><div class="lightbox-box glass"><button class="modal-close" data-close>×</button><img id="lightboxImage" alt="Memory"><h3 id="lightboxCaption"></h3></div></div>
-<script src="app.js"></script>
+<script src="app.js"></script>\n<script type="module" src="game3d.js"></script>
 </body>
 </html>
