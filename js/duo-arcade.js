@@ -42,7 +42,7 @@ function readArcadeSave() {
     ownedOutfits: ['cozy'],
     outfit: 'cozy',
     bakedCakes: 0,
-    gardenClaimed: false,
+    gardenClaimDate: '',
   };
   try {
     const parsed = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
@@ -56,7 +56,7 @@ function readArcadeSave() {
         : defaults.ownedOutfits,
       outfit: typeof parsed.outfit === 'string' ? parsed.outfit : defaults.outfit,
       bakedCakes: Math.max(0, Number(parsed.bakedCakes) || 0),
-      gardenClaimed: Boolean(parsed.gardenClaimed),
+      gardenClaimDate: typeof parsed.gardenClaimDate === 'string' ? parsed.gardenClaimDate : '',
     };
   } catch {
     return defaults;
@@ -1122,32 +1122,35 @@ export function mountDuoArcade(container, ctx = {}) {
   };
 
   const openGarden = () => {
+    const now = new Date();
+    const todayKey = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+    const claimedToday = () => save.gardenClaimDate === todayKey;
     gardenStars = shuffle(Array.from({ length: 12 }, (_, index) => index));
     gardenFound = 0;
     const targetSlots = new Set(gardenStars.slice(0, 5));
     const opened = new Set();
     const render = () => {
-      renderTownPanel('🌷', 'Star Garden', save.gardenClaimed
+      renderTownPanel('🌷', 'Star Garden', claimedToday()
         ? 'The garden is blooming. You have already collected today’s little star gift.'
         : 'Find the five hidden stars among the flower pots.',
-        '<div class="duo-score-line"><span>Stars found: <strong id="duo-garden-count">' + gardenFound + ' / 5</strong></span><span>🌼 Garden hunt</span></div>' +
-        '<div class="duo-garden-grid">' + Array.from({ length: 12 }, (_, index) => {
+        (claimedToday() ? '' : '<div class="duo-score-line"><span>Stars found: <strong id="duo-garden-count">' + gardenFound + ' / 5</strong></span><span>🌼 Garden hunt</span></div>') +
+        (claimedToday() ? '<div class="duo-garden-celebration">🌷 ⭐ 🌼</div>' : '<div class="duo-garden-grid">' + Array.from({ length: 12 }, (_, index) => {
           const isOpen = opened.has(index);
           const found = isOpen && targetSlots.has(index);
           return '<button type="button" class="duo-garden-pot ' + (found ? 'is-found' : isOpen ? 'is-empty' : '') + '" data-garden-pot="' + index + '" ' + (isOpen ? 'disabled' : '') + '>' + (found ? '⭐' : isOpen ? '🌱' : '🪴') + '</button>';
-        }).join('') + '</div>' +
-        (save.gardenClaimed ? '<p class="duo-game-hint">Come back another day for another garden surprise.</p>' : '<p class="duo-game-hint">Tap a pot to check beneath it.</p>'));
+        }).join('') + '</div>') +
+        (claimedToday() ? '<p class="duo-game-hint">Come back tomorrow for another garden surprise.</p>' : '<p class="duo-game-hint">Tap a pot to check beneath it.</p>'));
     };
     render();
     const gardenHandler = (event) => {
       const button = event.target.closest('[data-garden-pot]');
-      if (!button || save.gardenClaimed) return;
+      if (!button || claimedToday()) return;
       const index = Number(button.dataset.gardenPot);
       if (opened.has(index)) return;
       opened.add(index);
       if (targetSlots.has(index)) gardenFound += 1;
       if (gardenFound >= 5) {
-        save.gardenClaimed = true;
+        save.gardenClaimDate = todayKey;
         save.coins += 10;
         writeArcadeSave(save);
         renderTownPanel('🌟', 'Garden treasure found!', 'You found every hidden star. The garden says thank you!',
