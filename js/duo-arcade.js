@@ -80,7 +80,7 @@ export function addCozyTownCoins(amount = 0) {
 }
 
 export function mountDuoArcade(container, ctx = {}) {
-  const { player, onExitToHeartverse, onExplore3DTown, initialLocation } = ctx;
+  const { player, onExitToHeartverse, onExplore3DTown, onOpenSnackQuest, initialLocation } = ctx;
   let save = readArcadeSave();
   let activeGame = null;
   let gameFinished = false;
@@ -151,6 +151,7 @@ export function mountDuoArcade(container, ctx = {}) {
     { id: 'boutique', icon: '👒', title: 'Style Boutique', desc: 'Try outfits for Pip and Mochi', tone: 'lilac' },
     { id: 'home', icon: '🏡', title: 'Cozy Home', desc: 'Decorate your little shared room', tone: 'mint' },
     { id: 'garden', icon: '🌷', title: 'Star Garden', desc: 'Find the hidden garden stars', tone: 'gold' },
+    { id: 'snack-quest', icon: '🍪', title: 'Snack Quest', desc: 'A two-player platform adventure with 32 levels', tone: 'peach' },
   ];
 
   const renderTown = (notice = '') => {
@@ -1252,6 +1253,7 @@ export function mountDuoArcade(container, ctx = {}) {
     else if (location === 'boutique') openBoutique();
     else if (location === 'garden') openGarden();
     else if (location === 'beach') startGame('beach-volley');
+    else if (location === 'snack-quest' && typeof onOpenSnackQuest === 'function') onOpenSnackQuest();
   };
 
   const handleRootClick = (event) => {

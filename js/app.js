@@ -24,6 +24,7 @@ import { openCreatorAdminModal } from './admin.js';
 import { mountLostGalaxy3D } from './galaxy3d/ui.js';
 import { mountDuoArcade } from './duo-arcade.js';
 import { mountCozyTown3D } from './cozy-town-3d.js';
+import { mountSnackQuest } from './snack-quest.js';
 
 const DOOR_META = [
   {
@@ -66,6 +67,7 @@ let activeMoodCleanup = null;
 let activeGalaxyCleanup = null;
 let activeDuoArcadeCleanup = null;
 let activeCozyTownCleanup = null;
+let activeSnackQuestCleanup = null;
 
 // DOM Elements
 const screens = {
@@ -78,6 +80,7 @@ const screens = {
   galaxy3d: document.getElementById('screen-galaxy3d'),
   duoArcade: document.getElementById('screen-duo-arcade'),
   cozyTown3D: document.getElementById('screen-cozy-town-3d'),
+  snackQuest: document.getElementById('screen-snack-quest'),
 };
 
 const hudEl = document.getElementById('game-hud');
@@ -132,6 +135,11 @@ function clearActiveSubCleanups() {
     activeCozyTownCleanup = null;
     cleanup();
   }
+  if (activeSnackQuestCleanup) {
+    const cleanup = activeSnackQuestCleanup;
+    activeSnackQuestCleanup = null;
+    cleanup();
+  }
 }
 
 function showScreen(key, skipVeil = false) {
@@ -142,12 +150,12 @@ function showScreen(key, skipVeil = false) {
       el.classList.toggle('is-active', k === key);
     });
     // Do not persist the transient 3D canvas screen; restore the normal hub after reload.
-    if (key !== 'galaxy3d' && key !== 'duoArcade' && key !== 'cozyTown3D') {
+    if (key !== 'galaxy3d' && key !== 'duoArcade' && key !== 'cozyTown3D' && key !== 'snackQuest') {
       progress.currentScreen = key;
       saveProgress(progress);
     }
 
-    const showHud = key !== 'welcome' && key !== 'galaxy3d' && key !== 'duoArcade' && key !== 'cozyTown3D' && Boolean(progress.player.name);
+    const showHud = key !== 'welcome' && key !== 'galaxy3d' && key !== 'duoArcade' && key !== 'cozyTown3D' && key !== 'snackQuest' && Boolean(progress.player.name);
     hudEl.classList.toggle('is-hidden', !showHud);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -378,6 +386,7 @@ function openDuoArcade(initialLocation = null) {
       player: { ...progress.player },
       initialLocation,
       onExplore3DTown: openCozyTown3D,
+      onOpenSnackQuest: openSnackQuest,
       onExitToHeartverse: () => {
         renderDoorsHub();
         showScreen('doors');
@@ -393,6 +402,34 @@ function openDuoArcade(initialLocation = null) {
   }
 }
 
+
+
+function openSnackQuest() {
+  if (!progress.player.name) {
+    showToast('Enter your universe first to start Snack Quest.');
+    showScreen('welcome');
+    return;
+  }
+
+  const root = document.getElementById('snack-quest-root');
+  if (!root) {
+    showToast('Snack Quest is unavailable. Please reload the page.');
+    return;
+  }
+
+  showScreen('snackQuest', true);
+  root.innerHTML = '';
+  try {
+    activeSnackQuestCleanup = mountSnackQuest(root, {
+      showToast,
+      onExit: () => openDuoArcade(),
+    });
+  } catch (error) {
+    console.error('Unable to open Snack Quest:', error);
+    root.innerHTML = '<div class="sq-crash-fallback"><h2>Snack Quest could not open</h2><p>Please return to the Playhouse and try again.</p><button type="button" id="sq-return-fallback">Back to Playhouse</button></div>';
+    root.querySelector('#sq-return-fallback')?.addEventListener('click', () => openDuoArcade());
+  }
+}
 
 function openCozyTown3D() {
   if (!progress.player.name) {
