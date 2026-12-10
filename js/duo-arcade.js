@@ -9,6 +9,10 @@ const GAMES = [
   { id: 'bubble-pop', title: 'Bubble Pop', description: 'Pop the floating bubbles before time runs out.', icon: '🫧', tag: 'Quick' },
   { id: 'racer', title: 'Tiny Racer', description: 'Switch lanes and dodge the soft blocks.', icon: '🏁', tag: 'Dodge' },
   { id: 'slide', title: 'Little Tile Puzzle', description: 'Slide the tiles back into order.', icon: '🧩', tag: 'Puzzle' },
+  { id: 'match-meter', title: 'Duo Match Meter', description: 'Take turns choosing and see how many answers match.', icon: '💞', tag: '2 Player' },
+  { id: 'who-knows', title: 'Who Knows Who?', description: 'Guess the other player’s favourite picks.', icon: '🤔', tag: '2 Player' },
+  { id: 'emoji-duel', title: 'Emoji Decode Duel', description: 'Take turns solving fun emoji clues.', icon: '🔎', tag: '2 Player' },
+  { id: 'tic-tac-toe', title: 'Tic-Tac-Toe Duo', description: 'A classic local two-player face-off.', icon: '⭕', tag: '2 Player' },
 ];
 
 const SYMBOLS = ['🍓', '🍋', '🍇', '🍉', '🍪', '🍩', '🧁', '🍒'];
@@ -141,7 +145,7 @@ export function mountDuoArcade(container, ctx = {}) {
           '</div>' +
         '</section>' +
         (notice ? '<div class="duo-notice" role="status">' + escapeHtml(notice) + '</div>' : '') +
-        '<div class="duo-section-head"><div><span class="duo-kicker">THE GAME SHELF</span><h2>Choose your mini-game</h2></div><span class="duo-count">8 little adventures</span></div>' +
+        '<div class="duo-section-head"><div><span class="duo-kicker">THE GAME SHELF</span><h2>Choose your mini-game</h2></div><span class="duo-count">' + GAMES.length + ' little adventures</span></div>' +
         '<section class="duo-game-grid" aria-label="Mini games">' + gamesMarkup + '</section>' +
         '<footer class="duo-footer-note">Progress saves on this device. More little games can be added to the shelf.</footer>' +
       '</div>';
@@ -190,6 +194,10 @@ export function mountDuoArcade(container, ctx = {}) {
       'bubble-pop': startBubblePop,
       racer: startRacer,
       slide: startSlidePuzzle,
+      'match-meter': startMatchMeter,
+      'who-knows': startWhoKnows,
+      'emoji-duel': startEmojiDuel,
+      'tic-tac-toe': startTicTacToe,
     }[id];
     if (setup) setup(game);
   };
@@ -576,6 +584,321 @@ export function mountDuoArcade(container, ctx = {}) {
       area.querySelector('#duo-slide-moves').textContent = String(moves);
       render();
       if (solved()) finishGame(game.id, Math.max(10, 120 - moves), 'Puzzle solved in ' + moves + ' moves!');
+    });
+  };
+
+
+  const PAIR_QUESTIONS = [
+    { prompt: 'Which snack would they pick?', options: ['🍕 Pizza', '🍟 Fries', '🍦 Ice cream', '🍿 Popcorn'] },
+    { prompt: 'Choose their perfect free day.', options: ['🎮 Gaming', '🌳 Outdoors', '🎬 Movie day', '🎨 Making art'] },
+    { prompt: 'Which pet would they choose?', options: ['🐱 Cat', '🐶 Dog', '🐰 Bunny', '🐢 Turtle'] },
+    { prompt: 'Pick their favourite weather.', options: ['☀️ Sunny', '🌧️ Rainy', '❄️ Snowy', '🌈 Breezy'] },
+    { prompt: 'Which superpower would they want?', options: ['🦸 Flying', '🫥 Invisibility', '⏳ Time travel', '🧠 Mind reading'] },
+    { prompt: 'Pick their game-night choice.', options: ['🧩 Puzzles', '🏎️ Racing', '🎯 Challenges', '🎲 Board games'] },
+  ];
+
+  const pairSetupMarkup = () =>
+    '<div class="duo-pair-setup">' +
+      '<label>Player 1 name<input id="duo-p1-name" maxlength="18" value="Player 1" autocomplete="off"></label>' +
+      '<label>Player 2 name<input id="duo-p2-name" maxlength="18" value="Player 2" autocomplete="off"></label>' +
+      '<button type="button" class="duo-primary-btn" data-pair-start>Start 2-player game</button>' +
+    '</div>';
+
+  const readPairNames = (area) => ({
+    one: (area.querySelector('#duo-p1-name')?.value || 'Player 1').trim().slice(0, 18) || 'Player 1',
+    two: (area.querySelector('#duo-p2-name')?.value || 'Player 2').trim().slice(0, 18) || 'Player 2',
+  });
+
+  const renderPairQuestion = (area, names, playerIndex, questionIndex, title, helper) => {
+    const name = playerIndex === 1 ? names.one : names.two;
+    const question = PAIR_QUESTIONS[questionIndex];
+    area.innerHTML =
+      '<div class="duo-pair-progress">Question ' + (questionIndex + 1) + ' of ' + PAIR_QUESTIONS.length + '</div>' +
+      '<div class="duo-pair-turn"><span class="duo-kicker">' + title + '</span><strong>' + escapeHtml(name) + '</strong><p>' + helper + '</p></div>' +
+      '<h2 class="duo-pair-question">' + question.prompt + '</h2>' +
+      '<div class="duo-pair-options">' +
+        question.options.map((option, index) =>
+          '<button type="button" class="duo-pair-option" data-pair-choice="' + index + '">' + option + '</button>'
+        ).join('') +
+      '</div>';
+  };
+
+  const startMatchMeter = (game) => {
+    const area = renderGameFrame(game, 'Both players answer the same fun questions. Compare your picks at the end.', pairSetupMarkup());
+    let names = null;
+    let selections = { 1: [], 2: [] };
+    let questionIndex = 0;
+    let phase = 0;
+
+    const showPhase = () => {
+      if (questionIndex >= PAIR_QUESTIONS.length) {
+        if (phase === 0) {
+          phase = 1;
+          questionIndex = 0;
+          area.innerHTML =
+            '<div class="duo-pair-pass"><span class="duo-kicker">PASS THE DEVICE</span>' +
+            '<h2>Now it’s ' + escapeHtml(names.two) + '’s turn</h2>' +
+            '<p>Player 1 is done. Let Player 2 answer privately.</p>' +
+            '<button type="button" class="duo-primary-btn" data-pair-next>Ready</button></div>';
+          return;
+        }
+        const matches = selections[1].filter((answer, index) => answer === selections[2][index]).length;
+        area.innerHTML =
+          '<div class="duo-pair-result"><span class="duo-kicker">YOUR DUO RESULT</span>' +
+          '<div class="duo-pair-big-score">' + matches + ' / ' + PAIR_QUESTIONS.length + '</div>' +
+          '<h2>' + (matches >= 5 ? 'Same-brain level: unlocked!' : matches >= 3 ? 'You have a few things in common!' : 'Opposites make a fun team!') + '</h2>' +
+          '<p>' + escapeHtml(names.one) + ' and ' + escapeHtml(names.two) + ' matched on ' + matches + ' answers.</p>' +
+          '<button type="button" class="duo-primary-btn" data-pair-finish>Save result</button></div>';
+        return;
+      }
+      renderPairQuestion(area, names, phase + 1, questionIndex, 'PRIVATE PICKS', 'Choose what you really like. The other player will answer separately.');
+    };
+
+    onGame(area, 'click', (event) => {
+      if (event.target.closest('[data-pair-start]')) {
+        names = readPairNames(area);
+        questionIndex = 0;
+        phase = 0;
+        showPhase();
+        return;
+      }
+      if (event.target.closest('[data-pair-next]')) {
+        showPhase();
+        return;
+      }
+      const choice = event.target.closest('[data-pair-choice]');
+      if (choice && names) {
+        selections[phase + 1].push(Number(choice.dataset.pairChoice));
+        questionIndex += 1;
+        showPhase();
+        return;
+      }
+      if (event.target.closest('[data-pair-finish]')) {
+        const matches = selections[1].filter((answer, index) => answer === selections[2][index]).length;
+        finishGame(game.id, matches * 20, 'Your duo matched ' + matches + ' of ' + PAIR_QUESTIONS.length + ' picks!');
+      }
+    });
+  };
+
+  const startWhoKnows = (game) => {
+    const area = renderGameFrame(game, 'One player sets their answers, the other guesses. Then swap roles.', pairSetupMarkup());
+    let names = null;
+    let ownerAnswers = { 1: [], 2: [] };
+    let scores = { 1: 0, 2: 0 };
+    let phase = 'owner1';
+    let questionIndex = 0;
+
+    const phaseDetails = () => {
+      if (phase === 'owner1') return { player: 1, title: 'SET YOUR SECRET PICKS', helper: 'Choose your own answers. Keep them secret!' };
+      if (phase === 'guess2') return { player: 2, title: 'GUESS THEIR PICKS', helper: 'Guess what ' + names.one + ' selected.' };
+      if (phase === 'owner2') return { player: 2, title: 'SET YOUR SECRET PICKS', helper: 'Now choose your own answers. Keep them secret!' };
+      return { player: 1, title: 'GUESS THEIR PICKS', helper: 'Guess what ' + names.two + ' selected.' };
+    };
+
+    const movePhase = () => {
+      if (phase === 'owner1') phase = 'guess2';
+      else if (phase === 'guess2') phase = 'owner2';
+      else if (phase === 'owner2') phase = 'guess1';
+      else phase = 'result';
+      questionIndex = 0;
+
+      if (phase === 'owner2' || phase === 'guess1') {
+        area.innerHTML =
+          '<div class="duo-pair-pass"><span class="duo-kicker">PASS THE DEVICE</span>' +
+          '<h2>Now it’s ' + escapeHtml(phase === 'owner2' ? names.two : names.one) + '’s turn</h2>' +
+          '<p>' + (phase === 'owner2' ? 'Player 2 sets their secret answers.' : 'Player 1 guesses Player 2’s answers.') + '</p>' +
+          '<button type="button" class="duo-primary-btn" data-who-next>Ready</button></div>';
+        return;
+      }
+      renderWhoQuestion();
+    };
+
+    const renderWhoQuestion = () => {
+      if (phase === 'result') {
+        area.innerHTML =
+          '<div class="duo-pair-result"><span class="duo-kicker">WHO KNOWS WHO?</span>' +
+          '<h2>Final scores</h2><div class="duo-pair-score-row"><span>' + escapeHtml(names.one) + '</span><strong>' + scores[1] + ' / ' + PAIR_QUESTIONS.length + '</strong></div>' +
+          '<div class="duo-pair-score-row"><span>' + escapeHtml(names.two) + '</span><strong>' + scores[2] + ' / ' + PAIR_QUESTIONS.length + '</strong></div>' +
+          '<p>' + (scores[1] === scores[2] ? 'It’s a tie! Great teamwork.' : escapeHtml(scores[1] > scores[2] ? names.one : names.two) + ' knows the other player’s picks best!') + '</p>' +
+          '<button type="button" class="duo-primary-btn" data-who-finish>Save scores</button></div>';
+        return;
+      }
+      const details = phaseDetails();
+      const question = PAIR_QUESTIONS[questionIndex];
+      const isOwner = phase === 'owner1' || phase === 'owner2';
+      area.innerHTML =
+        '<div class="duo-pair-progress">Question ' + (questionIndex + 1) + ' of ' + PAIR_QUESTIONS.length + '</div>' +
+        '<div class="duo-pair-turn"><span class="duo-kicker">' + details.title + '</span><strong>' + escapeHtml(details.player === 1 ? names.one : names.two) + '</strong><p>' + escapeHtml(details.helper) + '</p></div>' +
+        '<h2 class="duo-pair-question">' + question.prompt + '</h2>' +
+        '<div class="duo-pair-options">' + question.options.map((option, index) =>
+          '<button type="button" class="duo-pair-option" data-who-choice="' + index + '">' + option + '</button>'
+        ).join('') + '</div>';
+      area.dataset.phaseRole = isOwner ? 'owner' : 'guess';
+    };
+
+    onGame(area, 'click', (event) => {
+      if (event.target.closest('[data-pair-start]')) {
+        names = readPairNames(area);
+        scores = { 1: 0, 2: 0 };
+        ownerAnswers = { 1: [], 2: [] };
+        phase = 'owner1';
+        questionIndex = 0;
+        renderWhoQuestion();
+        return;
+      }
+      if (event.target.closest('[data-who-next]')) {
+        renderWhoQuestion();
+        return;
+      }
+      const choice = event.target.closest('[data-who-choice]');
+      if (choice && names) {
+        const selected = Number(choice.dataset.whoChoice);
+        const owner = phase === 'owner1' ? 1 : phase === 'owner2' ? 2 : phase === 'guess2' ? 1 : 2;
+        if (phase === 'owner1' || phase === 'owner2') {
+          ownerAnswers[owner].push(selected);
+        } else {
+          const guesser = phase === 'guess2' ? 2 : 1;
+          if (ownerAnswers[owner][questionIndex] === selected) scores[guesser] += 1;
+        }
+        questionIndex += 1;
+        if (questionIndex >= PAIR_QUESTIONS.length) movePhase();
+        else renderWhoQuestion();
+        return;
+      }
+      if (event.target.closest('[data-who-finish]')) {
+        const best = Math.max(scores[1], scores[2]);
+        finishGame(game.id, best * 20, names.one + ': ' + scores[1] + '/' + PAIR_QUESTIONS.length + ', ' + names.two + ': ' + scores[2] + '/' + PAIR_QUESTIONS.length + '.');
+      }
+    });
+  };
+
+  const startEmojiDuel = (game) => {
+    const rounds = [
+      { clue: '⭐ + 🐟', answer: 0, options: ['Starfish', 'Space fish', 'Goldfish'] },
+      { clue: '🌧️ + 🌈', answer: 1, options: ['Storm cloud', 'Rainbow', 'Rain boots'] },
+      { clue: '🐝 + 🍯', answer: 2, options: ['Bee dance', 'Honey cake', 'Honeybee'] },
+      { clue: '🌙 + 💡', answer: 0, options: ['Moonlight', 'Night lamp', 'Sunrise'] },
+      { clue: '🍎 + 🥧', answer: 1, options: ['Fruit bowl', 'Apple pie', 'Red cake'] },
+      { clue: '❄️ + 👨', answer: 2, options: ['Snow day', 'Ice cream', 'Snowman'] },
+      { clue: '🐱 + 🐟', answer: 0, options: ['Catfish', 'Pet shop', 'Kitten meal'] },
+      { clue: '🌻 + 🌞', answer: 1, options: ['Flower pot', 'Sunflower', 'Sunny day'] },
+    ];
+    const names = { one: 'Player 1', two: 'Player 2' };
+    let scores = { 1: 0, 2: 0 };
+    let roundIndex = 0;
+    const area = renderGameFrame(game, 'Take turns solving emoji clues. Each correct answer earns one point.',
+      '<div class="duo-pair-setup"><label>Player 1 name<input id="duo-emoji-p1" maxlength="18" value="Player 1"></label><label>Player 2 name<input id="duo-emoji-p2" maxlength="18" value="Player 2"></label><button type="button" class="duo-primary-btn" data-emoji-start>Start emoji duel</button></div>');
+    let playerNames = names;
+    const showRound = () => {
+      if (roundIndex >= rounds.length) {
+        area.innerHTML =
+          '<div class="duo-pair-result"><span class="duo-kicker">EMOJI DUEL COMPLETE</span><h2>Final scores</h2>' +
+          '<div class="duo-pair-score-row"><span>' + escapeHtml(playerNames.one) + '</span><strong>' + scores[1] + '</strong></div>' +
+          '<div class="duo-pair-score-row"><span>' + escapeHtml(playerNames.two) + '</span><strong>' + scores[2] + '</strong></div>' +
+          '<p>' + (scores[1] === scores[2] ? 'A friendly tie!' : escapeHtml(scores[1] > scores[2] ? playerNames.one : playerNames.two) + ' wins this round!') + '</p>' +
+          '<button type="button" class="duo-primary-btn" data-emoji-finish>Save scores</button></div>';
+        return;
+      }
+      const round = rounds[roundIndex];
+      const player = roundIndex % 2 === 0 ? 1 : 2;
+      area.innerHTML =
+        '<div class="duo-pair-progress">Clue ' + (roundIndex + 1) + ' of ' + rounds.length + '</div>' +
+        '<div class="duo-pair-turn"><span class="duo-kicker">PLAYER ' + player + '’S TURN</span><strong>' + escapeHtml(player === 1 ? playerNames.one : playerNames.two) + '</strong><p>Choose the correct emoji meaning.</p></div>' +
+        '<div class="duo-emoji-clue">' + round.clue + '</div><div class="duo-pair-options">' +
+        round.options.map((option, index) => '<button type="button" class="duo-pair-option" data-emoji-choice="' + index + '">' + option + '</button>').join('') +
+        '</div>';
+    };
+    onGame(area, 'click', (event) => {
+      if (event.target.closest('[data-emoji-start]')) {
+        playerNames = {
+          one: area.querySelector('#duo-emoji-p1').value.trim().slice(0, 18) || 'Player 1',
+          two: area.querySelector('#duo-emoji-p2').value.trim().slice(0, 18) || 'Player 2',
+        };
+        roundIndex = 0;
+        scores = { 1: 0, 2: 0 };
+        showRound();
+        return;
+      }
+      const choice = event.target.closest('[data-emoji-choice]');
+      if (choice) {
+        const player = roundIndex % 2 === 0 ? 1 : 2;
+        if (Number(choice.dataset.emojiChoice) === rounds[roundIndex].answer) scores[player] += 1;
+        roundIndex += 1;
+        showRound();
+        return;
+      }
+      if (event.target.closest('[data-emoji-finish]')) {
+        const best = Math.max(scores[1], scores[2]);
+        finishGame(game.id, best * 20, playerNames.one + ': ' + scores[1] + ', ' + playerNames.two + ': ' + scores[2] + '.');
+      }
+    });
+  };
+
+  const startTicTacToe = (game) => {
+    const area = renderGameFrame(game, 'Two players, one screen. Take turns placing X and O. First line wins.',
+      '<div class="duo-pair-setup"><label>Player X name<input id="duo-ttt-x" maxlength="18" value="Player 1"></label><label>Player O name<input id="duo-ttt-o" maxlength="18" value="Player 2"></label><button type="button" class="duo-primary-btn" data-ttt-start>Start match</button></div>');
+    const winLines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    let names = { X: 'Player 1', O: 'Player 2' };
+    let board = Array(9).fill('');
+    let turn = 'X';
+    let ended = false;
+
+    const renderBoard = (message = '') => {
+      const cells = board.map((mark, index) =>
+        '<button type="button" class="duo-ttt-cell ' + (mark ? 'is-' + mark.toLowerCase() : '') + '" data-ttt-cell="' + index + '" ' + (mark || ended ? 'disabled' : '') + '>' + (mark || '') + '</button>'
+      ).join('');
+      area.innerHTML =
+        '<div class="duo-pair-score-row"><span>' + escapeHtml(names.X) + ' · X</span><strong>' + escapeHtml(names.O) + ' · O</strong></div>' +
+        '<div class="duo-ttt-turn">' + (message || (escapeHtml(names[turn]) + '’s turn (' + turn + ')')) + '</div>' +
+        '<div class="duo-ttt-board">' + cells + '</div>' +
+        (ended ? '<button type="button" class="duo-primary-btn" data-ttt-restart>Play another round</button>' : '');
+    };
+
+    const resetBoard = () => {
+      board = Array(9).fill('');
+      turn = 'X';
+      ended = false;
+      renderBoard();
+    };
+
+    onGame(area, 'click', (event) => {
+      if (event.target.closest('[data-ttt-start]')) {
+        names = {
+          X: area.querySelector('#duo-ttt-x').value.trim().slice(0,18) || 'Player 1',
+          O: area.querySelector('#duo-ttt-o').value.trim().slice(0,18) || 'Player 2',
+        };
+        resetBoard();
+        return;
+      }
+      if (event.target.closest('[data-ttt-restart]')) {
+        resetBoard();
+        return;
+      }
+      const cell = event.target.closest('[data-ttt-cell]');
+      if (!cell || ended) return;
+      const index = Number(cell.dataset.tttCell);
+      if (board[index]) return;
+      board[index] = turn;
+      const winningLine = winLines.find((line) => line.every((slot) => board[slot] === turn));
+      if (winningLine) {
+        ended = true;
+        const winner = names[turn];
+        renderBoard(escapeHtml(winner) + ' wins! 🎉');
+        later(() => {
+          if (!disposed && activeGame === game.id) finishGame(game.id, 100, winner + ' won the tic-tac-toe round!');
+        }, 1800);
+        return;
+      }
+      if (board.every(Boolean)) {
+        ended = true;
+        renderBoard('It’s a draw! Good game.');
+        later(() => {
+          if (!disposed && activeGame === game.id) finishGame(game.id, 50, 'The tic-tac-toe match was a draw!');
+        }, 1800);
+        return;
+      }
+      turn = turn === 'X' ? 'O' : 'X';
+      renderBoard();
     });
   };
 

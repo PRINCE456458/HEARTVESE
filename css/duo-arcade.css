@@ -425,3 +425,148 @@
 @media (prefers-reduced-motion: reduce) {
   .duo-mascot, .duo-game-card, .duo-bubble, .duo-pattern-btn { animation: none !important; transition: none !important; }
 }
+
+
+/* Two-player / pair-game controls */
+.duo-pair-setup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 520px;
+  margin: 22px auto;
+}
+.duo-pair-setup label {
+  display: grid;
+  gap: 7px;
+  color: #816d87;
+  text-align: left;
+  font-size: .78rem;
+  font-weight: 800;
+}
+.duo-pair-setup input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid #e7d9eb;
+  border-radius: 13px;
+  background: #fff;
+  color: #5d4b65;
+  font: inherit;
+}
+.duo-pair-setup button { grid-column: 1 / -1; justify-self: center; }
+.duo-pair-progress {
+  margin: 0 auto 14px;
+  color: #a184aa;
+  font-size: .75rem;
+  font-weight: 900;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.duo-pair-turn {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  margin: 0 auto 18px;
+  padding: 15px;
+  border: 1px solid #eee1f0;
+  border-radius: 18px;
+  background: #fffafd;
+}
+.duo-pair-turn strong { color: #594663; font-size: 1.1rem; }
+.duo-pair-turn p { margin: 0; color: #95839a; font-size: .82rem; }
+.duo-pair-question {
+  margin: 16px 0;
+  color: #594963;
+  font-size: clamp(1.1rem, 3vw, 1.45rem);
+}
+.duo-pair-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 570px;
+  margin: 0 auto;
+}
+.duo-pair-option {
+  min-height: 54px;
+  padding: 12px;
+  border: 1px solid #eadfec;
+  border-radius: 15px;
+  background: #fff;
+  color: #6c5874;
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.duo-pair-option:hover { transform: translateY(-2px); border-color: #d4b5d9; background: #fff7fb; }
+.duo-pair-pass,
+.duo-pair-result {
+  max-width: 540px;
+  margin: 15px auto;
+  padding: clamp(20px, 4vw, 32px);
+  border: 1px solid #eee1f0;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #fff8fb, #f6f1ff);
+}
+.duo-pair-pass h2,
+.duo-pair-result h2 { color: #604a69; }
+.duo-pair-pass p,
+.duo-pair-result p { color: #92819a; line-height: 1.6; }
+.duo-pair-big-score {
+  margin: 10px 0;
+  color: #bd83a5;
+  font-size: 3rem;
+  font-weight: 900;
+}
+.duo-pair-score-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 9px 0;
+  padding: 12px 14px;
+  border: 1px solid #eee2f0;
+  border-radius: 13px;
+  background: rgba(255,255,255,.8);
+  color: #6e5a77;
+  text-align: left;
+}
+.duo-emoji-clue {
+  margin: 20px 0;
+  color: #755f82;
+  font-size: clamp(2rem, 7vw, 3.4rem);
+  letter-spacing: .12em;
+}
+.duo-ttt-board {
+  display: grid;
+  width: min(100%, 340px);
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin: 18px auto;
+}
+.duo-ttt-cell {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid #e7d9ef;
+  border-radius: 18px;
+  background: #f7f1fc;
+  color: #8c6ea4;
+  font-size: 2.3rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.duo-ttt-cell.is-o { color: #d18aa9; background: #fff1f5; }
+.duo-ttt-cell:disabled { cursor: default; opacity: 1; }
+.duo-ttt-turn {
+  color: #826d8a;
+  font-size: .92rem;
+  font-weight: 800;
+}
+@media (max-width: 640px) {
+  .duo-pair-setup { grid-template-columns: 1fr; }
+  .duo-pair-setup button { grid-column: auto; }
+  .duo-pair-options { gap: 8px; }
+  .duo-pair-option { min-height: 50px; padding: 9px; font-size: .8rem; }
+  .duo-ttt-cell { border-radius: 13px; font-size: 2rem; }
+}
