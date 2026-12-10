@@ -1,0 +1,608 @@
+const STORE_KEY = 'heartverse_cozy_arcade_v1';
+
+const GAMES = [
+  { id: 'memory', title: 'Memory Match', description: 'Find the matching pairs.', icon: '🧠', tag: 'Think' },
+  { id: 'star-tap', title: 'Star Tap Rush', description: 'Tap as many stars as you can.', icon: '⭐', tag: 'Quick' },
+  { id: 'snack-catch', title: 'Snack Catch', description: 'Catch falling treats in your basket.', icon: '🍓', tag: 'Catch' },
+  { id: 'pattern', title: 'Color Beat', description: 'Repeat the glowing color pattern.', icon: '🎨', tag: 'Focus' },
+  { id: 'bowling', title: 'Mini Bowling', description: 'Aim your roll and knock down pins.', icon: '🎳', tag: 'Skill' },
+  { id: 'bubble-pop', title: 'Bubble Pop', description: 'Pop the floating bubbles before time runs out.', icon: '🫧', tag: 'Quick' },
+  { id: 'racer', title: 'Tiny Racer', description: 'Switch lanes and dodge the soft blocks.', icon: '🏁', tag: 'Dodge' },
+  { id: 'slide', title: 'Little Tile Puzzle', description: 'Slide the tiles back into order.', icon: '🧩', tag: 'Puzzle' },
+];
+
+const SYMBOLS = ['🍓', '🍋', '🍇', '🍉', '🍪', '🍩', '🧁', '🍒'];
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]);
+}
+
+function shuffle(items) {
+  const result = items.slice();
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function readArcadeSave() {
+  const defaults = { coins: 0, played: 0, best: {} };
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+    return {
+      ...defaults,
+      ...parsed,
+      best: parsed.best && typeof parsed.best === 'object' ? parsed.best : {},
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function writeArcadeSave(save) {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(save));
+  } catch (error) {
+    console.warn('Cozy Arcade progress could not be saved:', error);
+  }
+}
+
+export function mountDuoArcade(container, ctx = {}) {
+  const { player, onExitToHeartverse } = ctx;
+  let save = readArcadeSave();
+  let activeGame = null;
+  let gameFinished = false;
+  let timers = [];
+  let listeners = [];
+  let rafId = 0;
+  let disposed = false;
+  let lastNotice = '';
+
+  const stopGame = () => {
+    timers.forEach(({ id, kind }) => {
+      if (kind === 'interval') window.clearInterval(id);
+      else window.clearTimeout(id);
+    });
+    timers = [];
+    listeners.forEach((remove) => remove());
+    listeners = [];
+    if (rafId) window.cancelAnimationFrame(rafId);
+    rafId = 0;
+    activeGame = null;
+    gameFinished = false;
+  };
+
+  const later = (fn, ms) => {
+    const id = window.setTimeout(() => {
+      timers = timers.filter((item) => item.id !== id);
+      if (!disposed) fn();
+    }, ms);
+    timers.push({ id, kind: 'timeout' });
+    return id;
+  };
+
+  const every = (fn, ms) => {
+    const id = window.setInterval(() => {
+      if (!disposed) fn();
+    }, ms);
+    timers.push({ id, kind: 'interval' });
+    return id;
+  };
+
+  const onGame = (target, eventName, handler, options) => {
+    if (!target) return;
+    target.addEventListener(eventName, handler, options);
+    listeners.push(() => target.removeEventListener(eventName, handler, options));
+  };
+
+  const mascotName = escapeHtml(player?.nickname || player?.name || 'Player');
+  const playerColor = escapeHtml(player?.favColor || '#f3a6bd');
+
+  const renderHub = (notice = '') => {
+    if (disposed) return;
+    lastNotice = notice;
+    const gamesMarkup = GAMES.map((game) => {
+      const best = Number(save.best[game.id] || 0);
+      return '<button class="duo-game-card" type="button" data-game="' + game.id + '">' +
+        '<span class="duo-game-icon">' + game.icon + '</span>' +
+        '<span class="duo-game-tag">' + game.tag + '</span>' +
+        '<strong>' + game.title + '</strong>' +
+        '<span class="duo-game-desc">' + game.description + '</span>' +
+        '<span class="duo-game-best">' + (best ? 'Best: ' + best : 'Not played yet') + '</span>' +
+        '<span class="duo-game-play">Play now <span aria-hidden="true">→</span></span>' +
+      '</button>';
+    }).join('');
+
+    container.innerHTML =
+      '<div class="duo-arcade">' +
+        '<header class="duo-topbar">' +
+          '<button class="duo-back-btn" type="button" data-action="exit">← Back to Heartverse</button>' +
+          '<span class="duo-save-pill">✦ ' + save.coins + ' play coins</span>' +
+        '</header>' +
+        '<section class="duo-hero">' +
+          '<div class="duo-hero-copy">' +
+            '<span class="duo-kicker">A LITTLE WORLD OF PLAY</span>' +
+            '<h1>Pip &amp; Mochi <em>Playhouse</em></h1>' +
+            '<p>Hey ' + mascotName + '! Pick a game, collect play coins and beat your own best scores.</p>' +
+            '<div class="duo-stat-row">' +
+              '<span>🪙 <strong>' + save.coins + '</strong> Coins</span>' +
+              '<span>🎮 <strong>' + save.played + '</strong> Games played</span>' +
+              '<span>⭐ <strong>' + Object.keys(save.best).length + '</strong> Best scores</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="duo-mascot-stage" style="--duo-player-accent:' + playerColor + '">' +
+            '<div class="duo-spark duo-spark-one">✦</div><div class="duo-spark duo-spark-two">✧</div>' +
+            '<div class="duo-mascot duo-fox"><span>🦊</span><small>PIP</small></div>' +
+            '<div class="duo-mascot duo-bunny"><span>🐰</span><small>MOCHI</small></div>' +
+            '<div class="duo-play-bubble">Let’s play!</div>' +
+          '</div>' +
+        '</section>' +
+        (notice ? '<div class="duo-notice" role="status">' + escapeHtml(notice) + '</div>' : '') +
+        '<div class="duo-section-head"><div><span class="duo-kicker">THE GAME SHELF</span><h2>Choose your mini-game</h2></div><span class="duo-count">8 little adventures</span></div>' +
+        '<section class="duo-game-grid" aria-label="Mini games">' + gamesMarkup + '</section>' +
+        '<footer class="duo-footer-note">Progress saves on this device. More little games can be added to the shelf.</footer>' +
+      '</div>';
+  };
+
+  const renderGameFrame = (game, helper, content) => {
+    container.innerHTML =
+      '<div class="duo-arcade duo-game-view">' +
+        '<header class="duo-topbar">' +
+          '<button class="duo-back-btn" type="button" data-action="hub">← Game shelf</button>' +
+          '<span class="duo-save-pill">✦ ' + save.coins + ' play coins</span>' +
+        '</header>' +
+        '<section class="duo-game-panel">' +
+          '<div class="duo-game-heading"><span class="duo-game-heading-icon">' + game.icon + '</span><div><span class="duo-kicker">PIP &amp; MOCHI CHALLENGE</span><h1>' + game.title + '</h1><p>' + helper + '</p></div></div>' +
+          '<div id="duo-game-area" class="duo-game-area">' + content + '</div>' +
+        '</section>' +
+      '</div>';
+    return container.querySelector('#duo-game-area');
+  };
+
+  const finishGame = (id, score, message) => {
+    if (disposed || gameFinished) return;
+    gameFinished = true;
+    const safeScore = Math.max(0, Math.floor(Number(score) || 0));
+    const previous = Number(save.best[id] || 0);
+    save.best[id] = Math.max(previous, safeScore);
+    save.played += 1;
+    const earned = Math.max(2, Math.min(25, Math.ceil(safeScore / 2) + 2));
+    save.coins += earned;
+    writeArcadeSave(save);
+    stopGame();
+    renderHub(message + ' You earned ' + earned + ' play coins!');
+  };
+
+  const startGame = (id) => {
+    stopGame();
+    const game = GAMES.find((item) => item.id === id);
+    if (!game || disposed) return;
+    activeGame = id;
+    const setup = {
+      memory: startMemory,
+      'star-tap': startStarTap,
+      'snack-catch': startSnackCatch,
+      pattern: startPattern,
+      bowling: startBowling,
+      'bubble-pop': startBubblePop,
+      racer: startRacer,
+      slide: startSlidePuzzle,
+    }[id];
+    if (setup) setup(game);
+  };
+
+  const startMemory = (game) => {
+    const deck = shuffle(SYMBOLS.slice(0, 6).concat(SYMBOLS.slice(0, 6)));
+    let first = null;
+    let locked = false;
+    let matched = 0;
+    let moves = 0;
+    const area = renderGameFrame(game, 'Flip two cards at a time and find all six matching pairs.', 
+      '<div class="duo-score-line"><span>Moves: <strong id="duo-moves">0</strong></span><span>Pairs: <strong id="duo-pairs">0 / 6</strong></span></div>' +
+      '<div id="duo-memory-board" class="duo-memory-grid">' +
+        deck.map((symbol, index) => '<button class="duo-memory-card" type="button" data-card="' + index + '" aria-label="Hidden card">?</button>').join('') +
+      '</div><p class="duo-game-hint">Match all the snack pairs to finish.</p>');
+    const board = area.querySelector('#duo-memory-board');
+    onGame(board, 'click', (event) => {
+      const card = event.target.closest('[data-card]');
+      if (!card || locked || card.classList.contains('is-matched') || card.classList.contains('is-open')) return;
+      const index = Number(card.dataset.card);
+      card.textContent = deck[index];
+      card.classList.add('is-open');
+      card.setAttribute('aria-label', deck[index]);
+      if (!first) {
+        first = card;
+        return;
+      }
+      moves += 1;
+      area.querySelector('#duo-moves').textContent = String(moves);
+      if (deck[Number(first.dataset.card)] === deck[index]) {
+        first.classList.add('is-matched');
+        card.classList.add('is-matched');
+        first = null;
+        matched += 1;
+        area.querySelector('#duo-pairs').textContent = matched + ' / 6';
+        if (matched === 6) finishGame(idFor(game), Math.max(10, 100 - moves * 4), 'All pairs found in ' + moves + ' moves!');
+      } else {
+        locked = true;
+        const previous = first;
+        first = null;
+        later(() => {
+          previous.textContent = '?';
+          card.textContent = '?';
+          previous.classList.remove('is-open');
+          card.classList.remove('is-open');
+          previous.setAttribute('aria-label', 'Hidden card');
+          card.setAttribute('aria-label', 'Hidden card');
+          locked = false;
+        }, 720);
+      }
+    });
+  };
+
+  const idFor = (game) => game.id;
+
+  const startStarTap = (game) => {
+    let score = 0;
+    let seconds = 15;
+    let target = Math.floor(Math.random() * 9);
+    const area = renderGameFrame(game, 'You have 15 seconds. Find the glowing star as it jumps around.',
+      '<div class="duo-score-line"><span>Stars: <strong id="duo-star-score">0</strong></span><span>Time: <strong id="duo-star-time">15</strong>s</span></div>' +
+      '<div id="duo-star-grid" class="duo-star-grid">' +
+        Array.from({ length: 9 }, (_, i) => '<button class="duo-star-cell" type="button" data-star="' + i + '">' + (i === target ? '⭐' : '·') + '</button>').join('') +
+      '</div><p class="duo-game-hint">Tap only the glowing star.</p>');
+    const updateTarget = () => {
+      target = Math.floor(Math.random() * 9);
+      area.querySelectorAll('[data-star]').forEach((cell) => {
+        cell.textContent = Number(cell.dataset.star) === target ? '⭐' : '·';
+        cell.classList.toggle('is-target', Number(cell.dataset.star) === target);
+      });
+    };
+    onGame(area.querySelector('#duo-star-grid'), 'click', (event) => {
+      const cell = event.target.closest('[data-star]');
+      if (!cell || Number(cell.dataset.star) !== target) return;
+      score += 1;
+      area.querySelector('#duo-star-score').textContent = String(score);
+      updateTarget();
+    });
+    every(() => {
+      seconds -= 1;
+      area.querySelector('#duo-star-time').textContent = String(seconds);
+      if (seconds <= 0) finishGame(game.id, score, 'You collected ' + score + ' stars!');
+    }, 1000);
+    every(updateTarget, 640);
+  };
+
+  const startBubblePop = (game) => {
+    let score = 0;
+    let seconds = 18;
+    const area = renderGameFrame(game, 'Pop the bubbles before the 18-second timer runs out.',
+      '<div class="duo-score-line"><span>Popped: <strong id="duo-bubble-score">0</strong></span><span>Time: <strong id="duo-bubble-time">18</strong>s</span></div>' +
+      '<div id="duo-bubble-field" class="duo-bubble-field"></div><p class="duo-game-hint">Bubbles move each time you pop one.</p>');
+    const field = area.querySelector('#duo-bubble-field');
+    const addBubble = () => {
+      const bubble = document.createElement('button');
+      bubble.type = 'button';
+      bubble.className = 'duo-bubble';
+      bubble.textContent = ['○', '✿', '✧', '●'][Math.floor(Math.random() * 4)];
+      bubble.style.left = (5 + Math.random() * 82) + '%';
+      bubble.style.top = (5 + Math.random() * 78) + '%';
+      field.appendChild(bubble);
+      bubble.addEventListener('click', () => {
+        if (gameFinished) return;
+        score += 1;
+        area.querySelector('#duo-bubble-score').textContent = String(score);
+        bubble.remove();
+        addBubble();
+      });
+    };
+    for (let i = 0; i < 8; i += 1) addBubble();
+    every(() => {
+      seconds -= 1;
+      area.querySelector('#duo-bubble-time').textContent = String(seconds);
+      if (seconds <= 0) finishGame(game.id, score, 'You popped ' + score + ' bubbles!');
+    }, 1000);
+    every(() => {
+      field.querySelectorAll('.duo-bubble').forEach((bubble) => {
+        bubble.style.left = Math.max(2, Math.min(88, parseFloat(bubble.style.left) + (Math.random() - 0.5) * 12)) + '%';
+        bubble.style.top = Math.max(2, Math.min(82, parseFloat(bubble.style.top) + (Math.random() - 0.5) * 12)) + '%';
+      });
+    }, 550);
+  };
+
+  const startPattern = (game) => {
+    const colors = [
+      { id: 'pink', emoji: '🌸', name: 'Pink' },
+      { id: 'blue', emoji: '💧', name: 'Blue' },
+      { id: 'yellow', emoji: '⭐', name: 'Yellow' },
+      { id: 'green', emoji: '🍀', name: 'Green' },
+    ];
+    let sequence = [];
+    let inputIndex = 0;
+    let round = 1;
+    let showing = false;
+    const area = renderGameFrame(game, 'Watch the colors light up, then repeat the same order.',
+      '<div class="duo-score-line"><span>Round: <strong id="duo-pattern-round">1</strong></span><span id="duo-pattern-status">Watch carefully</span></div>' +
+      '<div class="duo-pattern-grid">' + colors.map((color) => '<button type="button" class="duo-pattern-btn pattern-' + color.id + '" data-color="' + color.id + '" aria-label="' + color.name + '">' + color.emoji + '</button>').join('') + '</div>' +
+      '<button id="duo-pattern-start" class="duo-primary-btn" type="button">Start pattern</button>');
+    const buttons = Array.from(area.querySelectorAll('[data-color]'));
+    const status = area.querySelector('#duo-pattern-status');
+    const flash = (id) => {
+      const button = buttons.find((item) => item.dataset.color === id);
+      if (!button) return;
+      button.classList.add('is-flashing');
+      later(() => button.classList.remove('is-flashing'), 260);
+    };
+    const showSequence = () => {
+      showing = true;
+      inputIndex = 0;
+      status.textContent = 'Watch the pattern…';
+      area.querySelector('#duo-pattern-start').disabled = true;
+      sequence.forEach((id, index) => later(() => flash(id), 420 + index * 640));
+      later(() => {
+        showing = false;
+        status.textContent = 'Your turn!';
+        area.querySelector('#duo-pattern-start').disabled = false;
+      }, 520 + sequence.length * 640);
+    };
+    const newRound = () => {
+      sequence.push(colors[Math.floor(Math.random() * colors.length)].id);
+      area.querySelector('#duo-pattern-round').textContent = String(round);
+      showSequence();
+    };
+    onGame(area.querySelector('#duo-pattern-start'), 'click', () => {
+      if (!sequence.length) {
+        sequence = [colors[Math.floor(Math.random() * colors.length)].id, colors[Math.floor(Math.random() * colors.length)].id];
+        showSequence();
+      } else if (!showing && inputIndex >= sequence.length) {
+        newRound();
+      }
+    });
+    buttons.forEach((button) => onGame(button, 'click', () => {
+      if (showing || !sequence.length || area.querySelector('#duo-pattern-start').disabled) return;
+      const expected = sequence[inputIndex];
+      if (button.dataset.color !== expected) {
+        finishGame(game.id, round - 1, 'You reached round ' + round + '. Nice try!');
+        return;
+      }
+      flash(expected);
+      inputIndex += 1;
+      if (inputIndex === sequence.length) {
+        round += 1;
+        status.textContent = 'Great! Ready for the next round?';
+        area.querySelector('#duo-pattern-round').textContent = String(round);
+        sequence.push(colors[Math.floor(Math.random() * colors.length)].id);
+        later(showSequence, 620);
+      }
+    }));
+  };
+
+  const startSnackCatch = (game) => {
+    const area = renderGameFrame(game, 'Move the basket left and right. Catch the falling fruit for 20 seconds.',
+      '<div class="duo-score-line"><span>Caught: <strong id="duo-catch-score">0</strong></span><span>Time: <strong id="duo-catch-time">20</strong>s</span></div>' +
+      '<canvas id="duo-catch-canvas" class="duo-game-canvas" width="640" height="320" aria-label="Snack catching game"></canvas>' +
+      '<div class="duo-control-row"><button type="button" class="duo-control-btn" data-move="left">← Left</button><button type="button" class="duo-control-btn" data-move="right">Right →</button></div>');
+    const canvas = area.querySelector('#duo-catch-canvas');
+    const ctx2d = canvas.getContext('2d');
+    if (!ctx2d) {
+      finishGame(game.id, 0, 'The snack game could not start on this screen.');
+      return;
+    }
+    let basket = 280;
+    let items = [];
+    let score = 0;
+    let seconds = 20;
+    let lastSpawn = 0;
+    let lastFrame = 0;
+    const move = (direction) => { basket = Math.max(28, Math.min(572, basket + direction * 32)); };
+    onGame(window, 'keydown', (event) => {
+      if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') move(-1);
+      if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') move(1);
+    });
+    area.querySelectorAll('[data-move]').forEach((button) => onGame(button, 'pointerdown', () => move(button.dataset.move === 'left' ? -1 : 1)));
+    every(() => {
+      seconds -= 1;
+      area.querySelector('#duo-catch-time').textContent = String(seconds);
+      if (seconds <= 0) finishGame(game.id, score, 'You caught ' + score + ' snacks!');
+    }, 1000);
+    const draw = (now) => {
+      if (disposed || activeGame !== game.id) return;
+      const dt = Math.min(0.04, Math.max(0.001, (now - (lastFrame || now)) / 1000));
+      lastFrame = now;
+      if (now - lastSpawn > 650) {
+        items.push({ x: 25 + Math.random() * 590, y: -18, speed: 90 + Math.random() * 85, emoji: ['🍓', '🍋', '🍪', '🍒'][Math.floor(Math.random() * 4)] });
+        lastSpawn = now;
+      }
+      ctx2d.clearRect(0, 0, 640, 320);
+      ctx2d.fillStyle = 'rgba(255,255,255,.34)';
+      ctx2d.fillRect(12, 12, 616, 296);
+      ctx2d.font = '30px system-ui';
+      items.forEach((item) => { item.y += item.speed * dt; ctx2d.fillText(item.emoji, item.x, item.y); });
+      const basketY = 282;
+      ctx2d.font = '48px system-ui';
+      ctx2d.fillText('🧺', basket - 25, basketY + 12);
+      items = items.filter((item) => {
+        if (item.y > 246 && item.y < 300 && Math.abs(item.x - basket) < 44) {
+          score += 1;
+          area.querySelector('#duo-catch-score').textContent = String(score);
+          return false;
+        }
+        return item.y < 330;
+      });
+      rafId = window.requestAnimationFrame(draw);
+    };
+    rafId = window.requestAnimationFrame(draw);
+  };
+
+  const startRacer = (game) => {
+    const area = renderGameFrame(game, 'Use the left and right buttons to dodge the soft blocks. Stay on the track!',
+      '<div class="duo-score-line"><span>Dodged: <strong id="duo-race-score">0</strong></span><span>Time: <strong id="duo-race-time">25</strong>s</span></div>' +
+      '<canvas id="duo-race-canvas" class="duo-game-canvas" width="640" height="320" aria-label="Tiny racer game"></canvas>' +
+      '<div class="duo-control-row"><button type="button" class="duo-control-btn" data-lane="left">← Left</button><button type="button" class="duo-control-btn" data-lane="right">Right →</button></div>');
+    const canvas = area.querySelector('#duo-race-canvas');
+    const ctx2d = canvas.getContext('2d');
+    if (!ctx2d) {
+      finishGame(game.id, 0, 'The racer could not start on this screen.');
+      return;
+    }
+    const laneX = [160, 320, 480];
+    let lane = 1;
+    let obstacles = [];
+    let score = 0;
+    let seconds = 25;
+    let lastSpawn = 0;
+    let lastFrame = 0;
+    const changeLane = (direction) => { lane = Math.max(0, Math.min(2, lane + direction)); };
+    onGame(window, 'keydown', (event) => {
+      if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') changeLane(-1);
+      if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') changeLane(1);
+    });
+    area.querySelectorAll('[data-lane]').forEach((button) => onGame(button, 'pointerdown', () => changeLane(button.dataset.lane === 'left' ? -1 : 1)));
+    every(() => {
+      seconds -= 1;
+      area.querySelector('#duo-race-time').textContent = String(seconds);
+      if (seconds <= 0) finishGame(game.id, score, 'You finished the tiny race!');
+    }, 1000);
+    const draw = (now) => {
+      if (disposed || activeGame !== game.id) return;
+      const dt = Math.min(0.04, Math.max(0.001, (now - (lastFrame || now)) / 1000));
+      lastFrame = now;
+      if (now - lastSpawn > 820) {
+        obstacles.push({ lane: Math.floor(Math.random() * 3), y: -35 });
+        lastSpawn = now;
+      }
+      ctx2d.clearRect(0, 0, 640, 320);
+      ctx2d.fillStyle = '#e6f3ee';
+      ctx2d.fillRect(0, 0, 640, 320);
+      ctx2d.fillStyle = '#c8dfd6';
+      ctx2d.fillRect(85, 0, 470, 320);
+      ctx2d.strokeStyle = 'rgba(255,255,255,.8)';
+      ctx2d.lineWidth = 5;
+      ctx2d.setLineDash([18, 16]);
+      ctx2d.beginPath(); ctx2d.moveTo(240, 0); ctx2d.lineTo(240, 320); ctx2d.moveTo(400, 0); ctx2d.lineTo(400, 320); ctx2d.stroke();
+      ctx2d.setLineDash([]);
+      obstacles.forEach((obstacle) => { obstacle.y += 175 * dt; });
+      const hit = obstacles.some((obstacle) => obstacle.lane === lane && obstacle.y > 245 && obstacle.y < 302);
+      if (hit) {
+        finishGame(game.id, score, 'Race over! You dodged ' + score + ' blocks.');
+        return;
+      }
+      obstacles = obstacles.filter((obstacle) => {
+        if (obstacle.y > 330) { score += 1; area.querySelector('#duo-race-score').textContent = String(score); return false; }
+        ctx2d.font = '36px system-ui';
+        ctx2d.fillText('🧊', laneX[obstacle.lane] - 18, obstacle.y);
+        return true;
+      });
+      ctx2d.font = '48px system-ui';
+      ctx2d.fillText('🦊', laneX[lane] - 24, 292);
+      rafId = window.requestAnimationFrame(draw);
+    };
+    rafId = window.requestAnimationFrame(draw);
+  };
+
+  const startBowling = (game) => {
+    let total = 0;
+    let rolls = 0;
+    const area = renderGameFrame(game, 'Choose your aim and power, then roll three times. Center aim and steady power work best.',
+      '<div class="duo-score-line"><span>Pins: <strong id="duo-bowl-score">0</strong></span><span>Roll: <strong id="duo-bowl-roll">0 / 3</strong></span></div>' +
+      '<div class="duo-bowling-lane"><div id="duo-bowling-pins" class="duo-pins">🎳　🎳　🎳　🎳　🎳</div><div class="duo-bowling-ball">🔵</div></div>' +
+      '<label class="duo-slider-label">Aim <strong id="duo-aim-value">0°</strong><input id="duo-aim" type="range" min="-30" max="30" value="0"></label>' +
+      '<label class="duo-slider-label">Power <strong id="duo-power-value">76%</strong><input id="duo-power" type="range" min="20" max="100" value="76"></label>' +
+      '<button id="duo-bowl-btn" class="duo-primary-btn" type="button">Roll the ball</button>');
+    const aim = area.querySelector('#duo-aim');
+    const power = area.querySelector('#duo-power');
+    const ball = area.querySelector('.duo-bowling-ball');
+    const updateSlider = () => {
+      area.querySelector('#duo-aim-value').textContent = aim.value + '°';
+      area.querySelector('#duo-power-value').textContent = power.value + '%';
+    };
+    onGame(aim, 'input', updateSlider);
+    onGame(power, 'input', updateSlider);
+    onGame(area.querySelector('#duo-bowl-btn'), 'click', () => {
+      if (rolls >= 3) return;
+      const angleAccuracy = 1 - Math.min(1, Math.abs(Number(aim.value)) / 30);
+      const powerAccuracy = 1 - Math.min(1, Math.abs(Number(power.value) - 76) / 56);
+      const pins = Math.max(0, Math.min(10, Math.round(angleAccuracy * 7 + powerAccuracy * 3)));
+      total += pins;
+      rolls += 1;
+      area.querySelector('#duo-bowl-score').textContent = String(total);
+      area.querySelector('#duo-bowl-roll').textContent = rolls + ' / 3';
+      area.querySelector('#duo-bowling-pins').textContent = '🎳 '.repeat(Math.max(0, 10 - pins)).trim() || '✨';
+      ball.style.transform = 'translate(-50%, -160px) scale(.7)';
+      area.querySelector('#duo-bowl-btn').disabled = rolls >= 3;
+      if (rolls >= 3) {
+        later(() => finishGame(game.id, total, 'You knocked down ' + total + ' pins in three rolls!'), 520);
+      } else {
+        later(() => { ball.style.transform = 'translate(-50%, 0) scale(1)'; }, 420);
+      }
+    });
+  };
+
+  const startSlidePuzzle = (game) => {
+    let tiles = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+    let moves = 0;
+    for (let i = 0; i < 100; i += 1) {
+      const blank = tiles.indexOf(0);
+      const options = [blank - 3, blank + 3];
+      if (blank % 3 > 0) options.push(blank - 1);
+      if (blank % 3 < 2) options.push(blank + 1);
+      const valid = options.filter((index) => index >= 0 && index < 9 && Math.abs((index % 3) - (blank % 3)) + Math.abs(Math.floor(index / 3) - Math.floor(blank / 3)) === 1);
+      const swap = valid[Math.floor(Math.random() * valid.length)];
+      [tiles[blank], tiles[swap]] = [tiles[swap], tiles[blank]];
+    }
+    const area = renderGameFrame(game, 'Tap a tile next to the empty space. Put the numbers in order from 1 to 8.',
+      '<div class="duo-score-line"><span>Moves: <strong id="duo-slide-moves">0</strong></span><span>Goal: <strong>1 → 8</strong></span></div>' +
+      '<div id="duo-slide-board" class="duo-slide-grid"></div><p class="duo-game-hint">The empty tile belongs at the bottom-right.</p>');
+    const board = area.querySelector('#duo-slide-board');
+    const render = () => {
+      board.innerHTML = tiles.map((tile, index) => tile
+        ? '<button type="button" class="duo-slide-tile" data-tile="' + index + '">' + tile + '</button>'
+        : '<span class="duo-slide-empty" aria-label="Empty space"></span>').join('');
+    };
+    const solved = () => tiles.every((tile, index) => tile === (index === 8 ? 0 : index + 1));
+    render();
+    onGame(board, 'click', (event) => {
+      const target = event.target.closest('[data-tile]');
+      if (!target) return;
+      const index = Number(target.dataset.tile);
+      const blank = tiles.indexOf(0);
+      const adjacent = Math.abs((index % 3) - (blank % 3)) + Math.abs(Math.floor(index / 3) - Math.floor(blank / 3)) === 1;
+      if (!adjacent) return;
+      [tiles[index], tiles[blank]] = [tiles[blank], tiles[index]];
+      moves += 1;
+      area.querySelector('#duo-slide-moves').textContent = String(moves);
+      render();
+      if (solved()) finishGame(game.id, Math.max(10, 120 - moves), 'Puzzle solved in ' + moves + ' moves!');
+    });
+  };
+
+  const handleRootClick = (event) => {
+    const button = event.target.closest('button');
+    if (!button || !container.contains(button)) return;
+    if (button.dataset.game) {
+      startGame(button.dataset.game);
+      return;
+    }
+    if (button.dataset.action === 'hub') {
+      stopGame();
+      renderHub();
+    } else if (button.dataset.action === 'exit') {
+      stopGame();
+      if (typeof onExitToHeartverse === 'function') onExitToHeartverse();
+    }
+  };
+
+  container.addEventListener('click', handleRootClick);
+  renderHub();
+
+  return () => {
+    if (disposed) return;
+    disposed = true;
+    stopGame();
+    container.removeEventListener('click', handleRootClick);
+    container.innerHTML = '';
+  };
+}

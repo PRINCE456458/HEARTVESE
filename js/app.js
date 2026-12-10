@@ -22,6 +22,7 @@ import { renderMoodExperience } from './mood.js';
 import { renderFinalScreen } from './final.js';
 import { openCreatorAdminModal } from './admin.js';
 import { mountLostGalaxy3D } from './galaxy3d/ui.js';
+import { mountDuoArcade } from './duo-arcade.js';
 
 const DOOR_META = [
   {
@@ -62,6 +63,7 @@ let cosmos = null;
 let activeChamberCleanup = null;
 let activeMoodCleanup = null;
 let activeGalaxyCleanup = null;
+let activeDuoArcadeCleanup = null;
 
 // DOM Elements
 const screens = {
@@ -72,6 +74,7 @@ const screens = {
   mood: document.getElementById('screen-mood'),
   final: document.getElementById('screen-final'),
   galaxy3d: document.getElementById('screen-galaxy3d'),
+  duoArcade: document.getElementById('screen-duo-arcade'),
 };
 
 const hudEl = document.getElementById('game-hud');
@@ -116,6 +119,11 @@ function clearActiveSubCleanups() {
     activeGalaxyCleanup = null;
     cleanup();
   }
+  if (activeDuoArcadeCleanup) {
+    const cleanup = activeDuoArcadeCleanup;
+    activeDuoArcadeCleanup = null;
+    cleanup();
+  }
 }
 
 function showScreen(key, skipVeil = false) {
@@ -126,12 +134,12 @@ function showScreen(key, skipVeil = false) {
       el.classList.toggle('is-active', k === key);
     });
     // Do not persist the transient 3D canvas screen; restore the normal hub after reload.
-    if (key !== 'galaxy3d') {
+    if (key !== 'galaxy3d' && key !== 'duoArcade') {
       progress.currentScreen = key;
       saveProgress(progress);
     }
 
-    const showHud = key !== 'welcome' && key !== 'galaxy3d' && Boolean(progress.player.name);
+    const showHud = key !== 'welcome' && key !== 'galaxy3d' && key !== 'duoArcade' && Boolean(progress.player.name);
     hudEl.classList.toggle('is-hidden', !showHud);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -339,6 +347,42 @@ function openLostGalaxy3D() {
   }
 }
 
+
+function openDuoArcade() {
+  if (!progress.player.name) {
+    showToast('Enter your universe first to visit the Playhouse.');
+    showScreen('welcome');
+    return;
+  }
+
+  soundEngine.playSfx('unlock');
+  const root = document.getElementById('duo-arcade-root');
+  if (!root) {
+    showToast('The Playhouse screen is unavailable. Please reload the page.');
+    return;
+  }
+
+  showScreen('duoArcade');
+  root.innerHTML = '';
+
+  try {
+    activeDuoArcadeCleanup = mountDuoArcade(root, {
+      player: { ...progress.player },
+      onExitToHeartverse: () => {
+        renderDoorsHub();
+        showScreen('doors');
+      },
+    });
+  } catch (error) {
+    console.error('Unable to open the Cozy Arcade:', error);
+    root.innerHTML = '<div class="duo-arcade"><div class="duo-game-panel"><h2>Playhouse could not open</h2><p>Please return to the Mystery Doors and try again.</p><button id="duo-arcade-return" class="btn-glow btn-primary-glow" type="button">Back to Heartverse</button></div></div>';
+    root.querySelector('#duo-arcade-return')?.addEventListener('click', () => {
+      renderDoorsHub();
+      showScreen('doors');
+    });
+  }
+}
+
 function openFinalSurprise() {
   soundEngine.playSfx('unlock');
   cosmos?.triggerWarp(1.2);
@@ -475,6 +519,7 @@ function initGlobalListeners() {
   document.getElementById('hud-mood-btn').addEventListener('click', openMoodSanctuary);
   document.getElementById('open-mood-from-hub').addEventListener('click', openMoodSanctuary);
   document.getElementById('open-galaxy3d-btn').addEventListener('click', openLostGalaxy3D);
+  document.getElementById('open-duo-arcade-btn').addEventListener('click', openDuoArcade);
 
   document.getElementById('mood-back-btn').addEventListener('click', () => {
     soundEngine.playSfx('soft');

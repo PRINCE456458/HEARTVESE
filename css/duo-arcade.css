@@ -1,0 +1,427 @@
+/* Cozy Arcade — original mascots and lightweight mini-games */
+#screen-duo-arcade {
+  min-height: 100vh;
+  padding-top: 28px;
+  padding-bottom: 42px;
+}
+.duo-arcade {
+  --duo-ink: #47374a;
+  --duo-muted: #8a7b8d;
+  --duo-pink: #efabc3;
+  --duo-lilac: #bca8ed;
+  --duo-mint: #bce5d4;
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  color: var(--duo-ink);
+}
+.duo-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.duo-back-btn,
+.duo-save-pill {
+  min-height: 42px;
+  border: 1px solid rgba(120, 91, 130, .16);
+  border-radius: 999px;
+  padding: 9px 16px;
+  background: rgba(255,255,255,.78);
+  color: #66536e;
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 700;
+}
+.duo-back-btn { cursor: pointer; }
+.duo-back-btn:hover { transform: translateY(-1px); background: white; }
+.duo-save-pill { color: #84632d; background: #fff8e9; }
+.duo-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr);
+  align-items: center;
+  gap: 22px;
+  padding: clamp(22px, 4vw, 42px);
+  border: 1px solid rgba(255,255,255,.82);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 82% 20%, rgba(255,255,255,.9), transparent 27%),
+    linear-gradient(125deg, #fff0f3 0%, #f1edff 55%, #e8f8ef 100%);
+  box-shadow: 0 20px 55px rgba(93, 66, 112, .12);
+  overflow: hidden;
+}
+.duo-kicker {
+  display: inline-block;
+  color: #a17eac;
+  font-size: .69rem;
+  font-weight: 800;
+  letter-spacing: .18em;
+}
+.duo-hero h1 {
+  margin: 8px 0 12px;
+  color: #4d3c55;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: clamp(2rem, 5vw, 3.55rem);
+  line-height: 1.04;
+  letter-spacing: -.055em;
+}
+.duo-hero h1 em { color: #c47f9c; font-style: normal; }
+.duo-hero p {
+  max-width: 500px;
+  margin: 0;
+  color: #827286;
+  line-height: 1.7;
+}
+.duo-stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+.duo-stat-row span {
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.75);
+  color: #7b657d;
+  font-size: .77rem;
+}
+.duo-mascot-stage {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 22px;
+  min-height: 220px;
+  padding-top: 16px;
+}
+.duo-mascot {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  animation: duoFloat 3.1s ease-in-out infinite;
+}
+.duo-mascot span {
+  display: grid;
+  place-items: center;
+  width: clamp(100px, 14vw, 150px);
+  height: clamp(100px, 14vw, 150px);
+  border: 7px solid rgba(255,255,255,.75);
+  border-radius: 42% 42% 35% 35%;
+  background: linear-gradient(145deg, #fff, #ffe5ed);
+  box-shadow: 0 15px 28px rgba(121, 84, 132, .14);
+  font-size: clamp(4rem, 8vw, 6.2rem);
+}
+.duo-fox span { background: linear-gradient(145deg, #fff3e2, #ffd8c2); }
+.duo-bunny { animation-delay: -.9s; }
+.duo-bunny span { background: linear-gradient(145deg, #fff, #e8e3ff); }
+.duo-mascot small {
+  color: #9e7a9d;
+  font-size: .64rem;
+  font-weight: 900;
+  letter-spacing: .18em;
+}
+.duo-play-bubble {
+  position: absolute;
+  top: 3px;
+  right: 9%;
+  padding: 10px 16px;
+  border-radius: 18px 18px 18px 4px;
+  background: white;
+  color: #a46d8c;
+  font-size: .83rem;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(92,64,112,.1);
+  transform: rotate(5deg);
+}
+.duo-spark { position: absolute; color: #e4ae64; font-size: 1.5rem; }
+.duo-spark-one { top: 40px; left: 11%; }
+.duo-spark-two { right: 4%; bottom: 52px; }
+.duo-notice {
+  margin: 18px 0 0;
+  padding: 13px 17px;
+  border: 1px solid #ead8b1;
+  border-radius: 16px;
+  background: #fff9eb;
+  color: #806634;
+  font-size: .9rem;
+  font-weight: 700;
+}
+.duo-section-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 30px 2px 16px;
+}
+.duo-section-head h2 {
+  margin: 5px 0 0;
+  color: #51415a;
+  font-size: clamp(1.35rem, 3vw, 1.9rem);
+  letter-spacing: -.04em;
+}
+.duo-count { color: #a38fa7; font-size: .8rem; }
+.duo-game-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.duo-game-card {
+  position: relative;
+  display: flex;
+  min-height: 205px;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 18px;
+  border: 1px solid rgba(255,255,255,.92);
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(255,255,255,.95), rgba(255,247,250,.9));
+  color: #54425b;
+  text-align: left;
+  box-shadow: 0 10px 26px rgba(94,65,105,.08);
+  cursor: pointer;
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.duo-game-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(201,156,202,.65);
+  box-shadow: 0 16px 32px rgba(94,65,105,.14);
+}
+.duo-game-icon {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fff1df, #fbe4ed);
+  font-size: 1.85rem;
+}
+.duo-game-tag {
+  position: absolute;
+  top: 18px;
+  right: 15px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #f2edff;
+  color: #977fb1;
+  font-size: .62rem;
+  font-weight: 800;
+}
+.duo-game-card strong { font-size: .98rem; }
+.duo-game-desc { margin-top: 6px; color: #96869a; font-size: .77rem; line-height: 1.45; }
+.duo-game-best { margin-top: auto; padding-top: 13px; color: #b08c64; font-size: .68rem; }
+.duo-game-play { margin-top: 7px; color: #b87395; font-size: .78rem; font-weight: 900; }
+.duo-footer-note { margin: 22px 0 0; color: #9e8da2; font-size: .75rem; text-align: center; }
+.duo-game-panel {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: clamp(18px, 4vw, 34px);
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 28px;
+  background: linear-gradient(150deg, rgba(255,255,255,.96), rgba(248,241,255,.94));
+  box-shadow: 0 20px 55px rgba(93, 66, 112, .13);
+}
+.duo-game-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+.duo-game-heading-icon {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 22px;
+  background: #fff0e4;
+  font-size: 2.15rem;
+}
+.duo-game-heading h1 { margin: 4px 0; color: #55435e; font-size: clamp(1.5rem, 4vw, 2rem); }
+.duo-game-heading p { margin: 0; color: #948499; font-size: .86rem; line-height: 1.5; }
+.duo-game-area { text-align: center; }
+.duo-score-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 auto 16px;
+  color: #947e98;
+  font-size: .86rem;
+}
+.duo-score-line strong { color: #66506e; }
+.duo-game-hint { margin: 15px 0 0; color: #9a8ba0; font-size: .8rem; }
+.duo-memory-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(54px, 1fr));
+  gap: 10px;
+  max-width: 460px;
+  margin: 0 auto;
+}
+.duo-memory-card {
+  min-height: 82px;
+  border: 1px solid #ebdff0;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #dfd5f7, #f7dfe9);
+  color: #8d6f9b;
+  font-size: 1.65rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.duo-memory-card.is-open,
+.duo-memory-card.is-matched { background: #fff; }
+.duo-memory-card.is-matched { border-color: #b4dfc9; opacity: .72; }
+.duo-star-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 86px);
+  justify-content: center;
+  gap: 12px;
+}
+.duo-star-cell {
+  height: 82px;
+  border: 1px solid #f1e3bb;
+  border-radius: 20px;
+  background: #fff9e8;
+  color: #d7c7ab;
+  font-size: 2rem;
+  cursor: pointer;
+}
+.duo-star-cell.is-target { background: #ffedb8; box-shadow: 0 0 22px rgba(238,190,83,.35); }
+.duo-bubble-field {
+  position: relative;
+  width: min(100%, 620px);
+  height: 330px;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid #e4d8f0;
+  border-radius: 22px;
+  background: radial-gradient(circle at 20% 25%, #fff, #f5ecff 55%, #eaf8f2);
+}
+.duo-bubble {
+  position: absolute;
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.95);
+  border-radius: 50%;
+  background: rgba(255,255,255,.66);
+  color: #bb8ec9;
+  box-shadow: inset 0 0 14px rgba(255,255,255,.9), 0 5px 14px rgba(144,112,166,.12);
+  font-size: 1.7rem;
+  cursor: pointer;
+  transition: left .5s ease, top .5s ease, transform .15s ease;
+}
+.duo-bubble:active { transform: scale(.84); }
+.duo-pattern-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 110px);
+  justify-content: center;
+  gap: 12px;
+  margin: 18px auto;
+}
+.duo-pattern-btn {
+  height: 104px;
+  border: 4px solid rgba(255,255,255,.8);
+  border-radius: 26px;
+  font-size: 2rem;
+  opacity: .78;
+  cursor: pointer;
+  transition: transform .15s ease, opacity .15s ease, box-shadow .15s ease;
+}
+.pattern-pink { background: #f4b7cc; }
+.pattern-blue { background: #b7dff2; }
+.pattern-yellow { background: #f8df9b; }
+.pattern-green { background: #b9e5ce; }
+.duo-pattern-btn.is-flashing { opacity: 1; transform: scale(1.07); box-shadow: 0 0 26px rgba(206,160,209,.45); }
+.duo-primary-btn,
+.duo-control-btn {
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #eaa9c3, #b9a8e8);
+  color: #fff;
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(174,132,184,.2);
+}
+.duo-primary-btn:disabled { opacity: .55; cursor: not-allowed; }
+.duo-control-row { display: flex; justify-content: center; gap: 12px; margin-top: 12px; }
+.duo-control-btn { min-width: 112px; background: #fff; border: 1px solid #e7dced; color: #866a91; box-shadow: none; }
+.duo-game-canvas {
+  display: block;
+  width: min(100%, 640px);
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid #e4d9eb;
+  border-radius: 18px;
+  background: #eff8f3;
+  touch-action: none;
+}
+.duo-bowling-lane {
+  position: relative;
+  display: grid;
+  height: 190px;
+  place-items: start center;
+  margin: 10px auto 18px;
+  padding-top: 15px;
+  border: 1px solid #e8dce9;
+  border-radius: 20px;
+  background: repeating-linear-gradient(90deg, #f8ead9 0, #f8ead9 48px, #f5e2d0 49px, #f5e2d0 51px);
+  overflow: hidden;
+}
+.duo-pins { color: #a88eaa; font-size: 1.2rem; }
+.duo-bowling-ball { position: absolute; bottom: 12px; left: 50%; transform: translate(-50%, 0); font-size: 2.4rem; transition: transform .4s ease; }
+.duo-slider-label { display: block; max-width: 460px; margin: 15px auto; color: #836e88; text-align: left; font-size: .85rem; }
+.duo-slider-label strong { float: right; color: #624e69; }
+.duo-slider-label input { display: block; width: 100%; margin-top: 10px; accent-color: #c58ba9; }
+.duo-slide-grid {
+  display: grid;
+  width: min(100%, 330px);
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 auto;
+}
+.duo-slide-tile,
+.duo-slide-empty {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 18px;
+  font-size: 1.65rem;
+  font-weight: 900;
+}
+.duo-slide-tile { border: 1px solid #e7d9ef; background: #f0e8fb; color: #826a95; cursor: pointer; }
+.duo-slide-tile:hover { background: #e5d9f4; }
+.duo-slide-empty { border: 1px dashed #eadfec; background: rgba(255,255,255,.55); }
+@keyframes duoFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@media (max-width: 900px) {
+  .duo-game-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  #screen-duo-arcade { padding: 18px 12px 30px; }
+  .duo-hero { grid-template-columns: 1fr; padding: 22px 18px; text-align: center; }
+  .duo-hero p { margin: 0 auto; }
+  .duo-stat-row { justify-content: center; }
+  .duo-mascot-stage { min-height: 172px; }
+  .duo-mascot span { width: 104px; height: 104px; font-size: 4rem; }
+  .duo-game-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .duo-game-card { min-height: 188px; padding: 13px; }
+  .duo-game-tag { top: 12px; right: 10px; }
+  .duo-game-desc { font-size: .72rem; }
+  .duo-topbar { align-items: flex-start; }
+  .duo-back-btn, .duo-save-pill { padding: 8px 11px; font-size: .74rem; }
+  .duo-game-heading { align-items: flex-start; }
+  .duo-game-heading-icon { width: 52px; height: 52px; border-radius: 17px; font-size: 1.7rem; }
+  .duo-memory-grid { gap: 7px; }
+  .duo-memory-card { min-height: 68px; border-radius: 13px; }
+  .duo-star-grid { grid-template-columns: repeat(3, minmax(64px, 78px)); gap: 9px; }
+  .duo-star-cell { height: 70px; }
+  .duo-bubble-field { height: 290px; }
+  .duo-control-btn { min-width: 0; flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duo-mascot, .duo-game-card, .duo-bubble, .duo-pattern-btn { animation: none !important; transition: none !important; }
+}

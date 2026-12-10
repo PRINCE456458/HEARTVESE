@@ -69,8 +69,10 @@ export class LostGalaxyEngine {
         antialias: this.quality === 'high',
         powerPreference: 'high-performance',
       });
-    } catch {
-      this.onWebGLError?.('WebGL 3D rendering is unavailable in this browser environment.');
+    } catch (error) {
+      console.error('Galaxy3D renderer initialization failed:', error);
+      const detail = error instanceof Error && error.message ? error.message : 'Unknown WebGL initialization error';
+      this.onWebGLError?.('WebGL 3D rendering could not start: ' + detail);
       return false;
     }
 
