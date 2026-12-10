@@ -21,6 +21,7 @@ import { renderDoor5Garden } from './doors/door5-garden.js';
 import { renderMoodExperience } from './mood.js';
 import { renderFinalScreen } from './final.js';
 import { openCreatorAdminModal } from './admin.js';
+import { mountLostGalaxy3D } from './galaxy3d/ui.js';
 
 const DOOR_META = [
   {
@@ -60,6 +61,7 @@ let progress = recomputeTotals(loadProgress());
 let cosmos = null;
 let activeChamberCleanup = null;
 let activeMoodCleanup = null;
+let activeGalaxyCleanup = null;
 
 // DOM Elements
 const screens = {
@@ -69,6 +71,7 @@ const screens = {
   doorView: document.getElementById('screen-door-view'),
   mood: document.getElementById('screen-mood'),
   final: document.getElementById('screen-final'),
+  galaxy3d: document.getElementById('screen-galaxy3d'),
 };
 
 const hudEl = document.getElementById('game-hud');
@@ -108,6 +111,11 @@ function clearActiveSubCleanups() {
     activeMoodCleanup();
     activeMoodCleanup = null;
   }
+  if (activeGalaxyCleanup) {
+    const cleanup = activeGalaxyCleanup;
+    activeGalaxyCleanup = null;
+    cleanup();
+  }
 }
 
 function showScreen(key, skipVeil = false) {
@@ -117,10 +125,13 @@ function showScreen(key, skipVeil = false) {
       if (!el) return;
       el.classList.toggle('is-active', k === key);
     });
-    progress.currentScreen = key;
-    saveProgress(progress);
+    // Do not persist the transient 3D canvas screen; restore the normal hub after reload.
+    if (key !== 'galaxy3d') {
+      progress.currentScreen = key;
+      saveProgress(progress);
+    }
 
-    const showHud = key !== 'welcome' && Boolean(progress.player.name);
+    const showHud = key !== 'welcome' && key !== 'galaxy3d' && Boolean(progress.player.name);
     hudEl.classList.toggle('is-hidden', !showHud);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -292,6 +303,42 @@ function openMoodSanctuary() {
   }, 250);
 }
 
+function openLostGalaxy3D() {
+  if (!progress.player.name) {
+    showToast('Enter your universe first to start The Lost Galaxy.');
+    showScreen('welcome');
+    return;
+  }
+
+  soundEngine.playSfx('unlock');
+  const root = document.getElementById('galaxy3d-root');
+  if (!root) {
+    showToast('The Lost Galaxy screen is unavailable. Please reload the page.');
+    return;
+  }
+
+  showScreen('galaxy3d');
+  root.innerHTML = '';
+
+  try {
+    activeGalaxyCleanup = mountLostGalaxy3D(root, {
+      player: { ...progress.player },
+      showToast,
+      onExitToHeartverse: () => {
+        renderDoorsHub();
+        showScreen('doors');
+      },
+    });
+  } catch (error) {
+    console.error('Unable to mount The Lost Galaxy:', error);
+    root.innerHTML = '<div class="g3d-overlay"><div class="glass-card g3d-menu-card"><h2 class="g3d-title">The Lost Galaxy could not start</h2><p class="g3d-subtitle">Please reload and try again.</p><button id="g3d-return-fallback" class="btn-glow btn-primary-glow" type="button">Return to Heartverse</button></div></div>';
+    root.querySelector('#g3d-return-fallback')?.addEventListener('click', () => {
+      renderDoorsHub();
+      showScreen('doors');
+    });
+  }
+}
+
 function openFinalSurprise() {
   soundEngine.playSfx('unlock');
   cosmos?.triggerWarp(1.2);
@@ -427,6 +474,7 @@ function initGlobalListeners() {
 
   document.getElementById('hud-mood-btn').addEventListener('click', openMoodSanctuary);
   document.getElementById('open-mood-from-hub').addEventListener('click', openMoodSanctuary);
+  document.getElementById('open-galaxy3d-btn').addEventListener('click', openLostGalaxy3D);
 
   document.getElementById('mood-back-btn').addEventListener('click', () => {
     soundEngine.playSfx('soft');
