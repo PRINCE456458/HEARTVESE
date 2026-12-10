@@ -13,6 +13,7 @@ const GAMES = [
   { id: 'who-knows', title: 'Who Knows Who?', description: 'Guess the other player’s favourite picks.', icon: '🤔', tag: '2 Player' },
   { id: 'emoji-duel', title: 'Emoji Decode Duel', description: 'Take turns solving fun emoji clues.', icon: '🔎', tag: '2 Player' },
   { id: 'tic-tac-toe', title: 'Tic-Tac-Toe Duo', description: 'A classic local two-player face-off.', icon: '⭕', tag: '2 Player' },
+  { id: 'beach-volley', title: 'Beach Ball Rally', description: 'Take turns keeping the beach ball in play.', icon: '🏐', tag: '2 Player' },
 ];
 
 const SYMBOLS = ['🍓', '🍋', '🍇', '🍉', '🍪', '🍩', '🧁', '🍒'];
@@ -33,13 +34,29 @@ function shuffle(items) {
 }
 
 function readArcadeSave() {
-  const defaults = { coins: 0, played: 0, best: {} };
+  const defaults = {
+    coins: 0,
+    played: 0,
+    best: {},
+    home: { sofa: 'Cloud Sofa', lamp: 'Star Lamp', plant: 'Moonflower', wall: 'Lavender Sky' },
+    ownedOutfits: ['cozy'],
+    outfit: 'cozy',
+    bakedCakes: 0,
+    gardenClaimed: false,
+  };
   try {
     const parsed = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
     return {
       ...defaults,
       ...parsed,
       best: parsed.best && typeof parsed.best === 'object' ? parsed.best : {},
+      home: { ...defaults.home, ...(parsed.home || {}) },
+      ownedOutfits: Array.isArray(parsed.ownedOutfits) && parsed.ownedOutfits.length
+        ? parsed.ownedOutfits
+        : defaults.ownedOutfits,
+      outfit: typeof parsed.outfit === 'string' ? parsed.outfit : defaults.outfit,
+      bakedCakes: Math.max(0, Number(parsed.bakedCakes) || 0),
+      gardenClaimed: Boolean(parsed.gardenClaimed),
     };
   } catch {
     return defaults;
@@ -64,6 +81,12 @@ export function mountDuoArcade(container, ctx = {}) {
   let rafId = 0;
   let disposed = false;
   let lastNotice = '';
+  let bakeryOrder = { base: '', frosting: '', topping: '' };
+  let gardenStars = [];
+  let gardenFound = 0;
+  let beachRound = 0;
+  let beachScores = { 1: 0, 2: 0 };
+  let beachNames = { 1: 'Player 1', 2: 'Player 2' };
 
   const stopGame = () => {
     timers.forEach(({ id, kind }) => {
@@ -105,6 +128,83 @@ export function mountDuoArcade(container, ctx = {}) {
   const mascotName = escapeHtml(player?.nickname || player?.name || 'Player');
   const playerColor = escapeHtml(player?.favColor || '#f3a6bd');
 
+  const OUTFITS = [
+    { id: 'cozy', name: 'Cozy Knit', icon: '🧣', price: 0 },
+    { id: 'garden', name: 'Garden Day', icon: '🌼', price: 12 },
+    { id: 'starlight', name: 'Starlight Suit', icon: '✨', price: 18 },
+    { id: 'beach', name: 'Beach Buddy', icon: '🕶️', price: 15 },
+    { id: 'party', name: 'Party Pop', icon: '🎉', price: 22 },
+  ];
+
+  const TOWN_PLACES = [
+    { id: 'arcade', icon: '🎮', title: 'Game Hall', desc: '12+ mini-games and duo challenges', tone: 'pink' },
+    { id: 'bakery', icon: '🧁', title: 'Sweet Bakery', desc: 'Make a cake with your favourite toppings', tone: 'peach' },
+    { id: 'beach', icon: '🏖️', title: 'Sunny Beach', desc: 'Play a two-player beach-ball rally', tone: 'blue' },
+    { id: 'boutique', icon: '👒', title: 'Style Boutique', desc: 'Try outfits for Pip and Mochi', tone: 'lilac' },
+    { id: 'home', icon: '🏡', title: 'Cozy Home', desc: 'Decorate your little shared room', tone: 'mint' },
+    { id: 'garden', icon: '🌷', title: 'Star Garden', desc: 'Find the hidden garden stars', tone: 'gold' },
+  ];
+
+  const renderTown = (notice = '') => {
+    if (disposed) return;
+    const places = TOWN_PLACES.map((place, index) =>
+      '<button type="button" class="duo-town-place place-' + place.tone + '" data-location="' + place.id + '" style="--place-index:' + index + '">' +
+        '<span class="duo-town-place-icon">' + place.icon + '</span>' +
+        '<span class="duo-town-place-copy"><strong>' + place.title + '</strong><small>' + place.desc + '</small></span>' +
+        '<span class="duo-town-enter">Visit ↗</span>' +
+      '</button>'
+    ).join('');
+
+    container.innerHTML =
+      '<div class="duo-arcade duo-town-view">' +
+        '<header class="duo-topbar">' +
+          '<button class="duo-back-btn" type="button" data-action="exit">← Back to Heartverse</button>' +
+          '<span class="duo-save-pill">🪙 ' + save.coins + ' town coins</span>' +
+        '</header>' +
+        '<section class="duo-town-hero">' +
+          '<div class="duo-town-welcome">' +
+            '<span class="duo-kicker">WELCOME TO YOUR LITTLE WORLD</span>' +
+            '<h1>Pip &amp; Mochi <em>Cozy Town</em></h1>' +
+            '<p>Hi ' + mascotName + '! Wander around, visit your favourite places and make lovely little memories.</p>' +
+            '<div class="duo-town-stats">' +
+              '<span>🪙 <b>' + save.coins + '</b> coins</span>' +
+              '<span>🎮 <b>' + save.played + '</b> games played</span>' +
+              '<span>🧁 <b>' + save.bakedCakes + '</b> cakes made</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="duo-town-mascots">' +
+            '<div class="duo-town-cloud cloud-a"></div><div class="duo-town-cloud cloud-b"></div>' +
+            '<div class="duo-town-mascot pip-town"><span>🦊</span><small>PIP</small></div>' +
+            '<div class="duo-town-mascot mochi-town"><span>🐰</span><small>MOCHI</small></div>' +
+            '<div class="duo-town-speech">Where shall we go?</div>' +
+          '</div>' +
+        '</section>' +
+        (notice ? '<div class="duo-notice" role="status">' + escapeHtml(notice) + '</div>' : '') +
+        '<section class="duo-town-map-section">' +
+          '<div class="duo-section-head"><div><span class="duo-kicker">EXPLORE THE NEIGHBOURHOOD</span><h2>Choose a place to visit</h2></div><span class="duo-count">6 places to explore</span></div>' +
+          '<div class="duo-town-map"><div class="duo-town-path path-one"></div><div class="duo-town-path path-two"></div>' +
+            '<div class="duo-town-place-grid">' + places + '</div>' +
+            '<span class="duo-town-map-stamp stamp-one">✦</span><span class="duo-town-map-stamp stamp-two">✿</span>' +
+          '</div>' +
+        '</section>' +
+        '<footer class="duo-footer-note">Your coins, outfits and home decorations are saved on this device.</footer>' +
+      '</div>';
+  };
+
+  const renderTownPanel = (icon, title, helper, content) => {
+    container.innerHTML =
+      '<div class="duo-arcade duo-town-panel-view">' +
+        '<header class="duo-topbar">' +
+          '<button class="duo-back-btn" type="button" data-action="town">← Back to town</button>' +
+          '<span class="duo-save-pill">🪙 ' + save.coins + ' coins</span>' +
+        '</header>' +
+        '<section class="duo-game-panel">' +
+          '<div class="duo-game-heading"><span class="duo-game-heading-icon">' + icon + '</span><div><span class="duo-kicker">PIP &amp; MOCHI TOWN</span><h1>' + title + '</h1><p>' + helper + '</p></div></div>' +
+          '<div class="duo-game-area">' + content + '</div>' +
+        '</section>' +
+      '</div>';
+  };
+
   const renderHub = (notice = '') => {
     if (disposed) return;
     lastNotice = notice;
@@ -123,7 +223,7 @@ export function mountDuoArcade(container, ctx = {}) {
     container.innerHTML =
       '<div class="duo-arcade">' +
         '<header class="duo-topbar">' +
-          '<button class="duo-back-btn" type="button" data-action="exit">← Back to Heartverse</button>' +
+          '<button class="duo-back-btn" type="button" data-action="town">← Back to town</button>' +
           '<span class="duo-save-pill">✦ ' + save.coins + ' play coins</span>' +
         '</header>' +
         '<section class="duo-hero">' +
@@ -198,6 +298,7 @@ export function mountDuoArcade(container, ctx = {}) {
       'who-knows': startWhoKnows,
       'emoji-duel': startEmojiDuel,
       'tic-tac-toe': startTicTacToe,
+      'beach-volley': startBeachVolley,
     }[id];
     if (setup) setup(game);
   };
@@ -902,16 +1003,266 @@ export function mountDuoArcade(container, ctx = {}) {
     });
   };
 
+
+  const openBakery = () => {
+    bakeryOrder = { base: '', frosting: '', topping: '' };
+    const steps = [
+      { key: 'base', title: 'Choose your cake', options: ['🍓 Strawberry', '🍫 Chocolate', '🍋 Lemon'] },
+      { key: 'frosting', title: 'Add some frosting', options: ['🌸 Pink cream', '🍦 Vanilla', '🍇 Berry swirl'] },
+      { key: 'topping', title: 'Finish with a topping', options: ['🍒 Cherries', '🌈 Sprinkles', '🍪 Cookie crumbs'] },
+    ];
+    let step = 0;
+    const renderStep = () => {
+      const current = steps[step];
+      renderTownPanel('🧁', 'Sweet Bakery', 'Build a little cake, one choice at a time.',
+        '<div class="duo-bakery-progress">Step ' + (step + 1) + ' of 3</div>' +
+        '<h2 class="duo-pair-question">' + current.title + '</h2>' +
+        '<div class="duo-bakery-options">' + current.options.map((option, index) =>
+          '<button type="button" class="duo-bakery-choice" data-bakery-choice="' + index + '">' + option + '</button>'
+        ).join('') + '</div>' +
+        '<p class="duo-game-hint">Choose whichever looks yummiest!</p>');
+    };
+    const finishCake = () => {
+      save.bakedCakes += 1;
+      save.coins += 5;
+      writeArcadeSave(save);
+      renderTownPanel('🎂', 'Your cake is ready!', 'A fresh little creation from Pip & Mochi Bakery.',
+        '<div class="duo-cake-preview"><span>' + bakeryOrder.base.split(' ')[0] + '</span><span>' + bakeryOrder.frosting.split(' ')[0] + '</span><span>' + bakeryOrder.topping.split(' ')[0] + '</span><strong>Made with care!</strong></div>' +
+        '<p class="duo-town-message">You earned 5 town coins. Cakes made: ' + save.bakedCakes + '.</p>' +
+        '<button type="button" class="duo-primary-btn" data-action="bakery-again">Bake another cake</button>');
+    };
+    renderStep();
+    const bakeryHandler = (event) => {
+      const choice = event.target.closest('[data-bakery-choice]');
+      if (!choice) return;
+      const option = steps[step].options[Number(choice.dataset.bakeryChoice)];
+      bakeryOrder[steps[step].key] = option;
+      step += 1;
+      if (step < steps.length) renderStep();
+      else finishCake();
+    };
+    container.addEventListener('click', bakeryHandler);
+    listeners.push(() => container.removeEventListener('click', bakeryHandler));
+  };
+
+  const openHome = () => {
+    const decor = [
+      { key: 'sofa', title: 'Sofa', options: ['Cloud Sofa', 'Peach Loveseat', 'Mint Beanbag'], icons: ['🛋️', '🛋️', '🪑'] },
+      { key: 'lamp', title: 'Lamp', options: ['Star Lamp', 'Moon Lamp', 'Rainbow Lamp'], icons: ['🌟', '🌙', '🌈'] },
+      { key: 'plant', title: 'Plant', options: ['Moonflower', 'Tiny Cactus', 'Sunflower'], icons: ['🌷', '🌵', '🌻'] },
+      { key: 'wall', title: 'Wall', options: ['Lavender Sky', 'Peach Sunset', 'Mint Meadow'], icons: ['💜', '🌅', '🌿'] },
+    ];
+    const render = () => {
+      renderTownPanel('🏡', 'Cozy Home', 'Give your little home a look that feels just right.',
+        '<div class="duo-home-room">' +
+          '<div class="duo-home-window">☁️　☀️　☁️</div>' +
+          '<div class="duo-home-friends">🦊　🐰</div>' +
+          '<div class="duo-home-furniture">' + escapeHtml(save.home.sofa) + ' · ' + escapeHtml(save.home.lamp) + '</div>' +
+          '<div class="duo-home-plant">' + escapeHtml(save.home.plant) + '</div>' +
+        '</div>' +
+        decor.map((group) =>
+          '<div class="duo-decor-group"><h3>' + group.title + '</h3><div class="duo-decor-options">' +
+          group.options.map((option, index) =>
+            '<button type="button" class="duo-decor-option ' + (save.home[group.key] === option ? 'is-selected' : '') + '" data-decor-key="' + group.key + '" data-decor-value="' + option + '">' +
+              '<span>' + group.icons[index] + '</span><small>' + option + '</small>' +
+            '</button>'
+          ).join('') + '</div></div>'
+        ).join('') +
+        '<p class="duo-game-hint">Decorations are free to rearrange. Your room saves automatically.</p>');
+    };
+    render();
+    const homeHandler = (event) => {
+      const button = event.target.closest('[data-decor-key]');
+      if (!button) return;
+      const key = button.dataset.decorKey;
+      if (!Object.prototype.hasOwnProperty.call(save.home, key)) return;
+      save.home[key] = button.dataset.decorValue;
+      writeArcadeSave(save);
+      render();
+    };
+    container.addEventListener('click', homeHandler);
+    listeners.push(() => container.removeEventListener('click', homeHandler));
+  };
+
+  const openBoutique = () => {
+    const render = (notice = '') => {
+      renderTownPanel('👒', 'Style Boutique', 'Collect a new look using coins you earn from games.',
+        (notice ? '<div class="duo-notice">' + escapeHtml(notice) + '</div>' : '') +
+        '<div class="duo-outfit-stage"><span>🦊</span><span>🐰</span><small>Current style: ' + escapeHtml(OUTFITS.find((outfit) => outfit.id === save.outfit)?.name || 'Cozy Knit') + '</small></div>' +
+        '<div class="duo-outfit-grid">' + OUTFITS.map((outfit) => {
+          const owned = save.ownedOutfits.includes(outfit.id);
+          const selected = save.outfit === outfit.id;
+          return '<div class="duo-outfit-card ' + (selected ? 'is-selected' : '') + '">' +
+            '<span class="duo-outfit-icon">' + outfit.icon + '</span><strong>' + outfit.name + '</strong>' +
+            '<small>' + (owned ? (selected ? 'Currently wearing' : 'Owned') : '🪙 ' + outfit.price + ' coins') + '</small>' +
+            '<button type="button" class="duo-primary-btn" data-outfit="' + outfit.id + '">' + (selected ? 'Wearing' : owned ? 'Wear this' : 'Unlock outfit') + '</button>' +
+          '</div>';
+        }).join('') + '</div>');
+    };
+    render();
+    const boutiqueHandler = (event) => {
+      const button = event.target.closest('[data-outfit]');
+      if (!button) return;
+      const outfit = OUTFITS.find((item) => item.id === button.dataset.outfit);
+      if (!outfit) return;
+      if (!save.ownedOutfits.includes(outfit.id)) {
+        if (save.coins < outfit.price) {
+          render('You need ' + (outfit.price - save.coins) + ' more coins for this outfit.');
+          return;
+        }
+        save.coins -= outfit.price;
+        save.ownedOutfits.push(outfit.id);
+      }
+      save.outfit = outfit.id;
+      writeArcadeSave(save);
+      render('Pip and Mochi are ready for a new adventure!');
+    };
+    container.addEventListener('click', boutiqueHandler);
+    listeners.push(() => container.removeEventListener('click', boutiqueHandler));
+  };
+
+  const openGarden = () => {
+    gardenStars = shuffle(Array.from({ length: 12 }, (_, index) => index));
+    gardenFound = 0;
+    const targetSlots = new Set(gardenStars.slice(0, 5));
+    const opened = new Set();
+    const render = () => {
+      renderTownPanel('🌷', 'Star Garden', save.gardenClaimed
+        ? 'The garden is blooming. You have already collected today’s little star gift.'
+        : 'Find the five hidden stars among the flower pots.',
+        '<div class="duo-score-line"><span>Stars found: <strong id="duo-garden-count">' + gardenFound + ' / 5</strong></span><span>🌼 Garden hunt</span></div>' +
+        '<div class="duo-garden-grid">' + Array.from({ length: 12 }, (_, index) => {
+          const isOpen = opened.has(index);
+          const found = isOpen && targetSlots.has(index);
+          return '<button type="button" class="duo-garden-pot ' + (found ? 'is-found' : isOpen ? 'is-empty' : '') + '" data-garden-pot="' + index + '" ' + (isOpen ? 'disabled' : '') + '>' + (found ? '⭐' : isOpen ? '🌱' : '🪴') + '</button>';
+        }).join('') + '</div>' +
+        (save.gardenClaimed ? '<p class="duo-game-hint">Come back another day for another garden surprise.</p>' : '<p class="duo-game-hint">Tap a pot to check beneath it.</p>'));
+    };
+    render();
+    const gardenHandler = (event) => {
+      const button = event.target.closest('[data-garden-pot]');
+      if (!button || save.gardenClaimed) return;
+      const index = Number(button.dataset.gardenPot);
+      if (opened.has(index)) return;
+      opened.add(index);
+      if (targetSlots.has(index)) gardenFound += 1;
+      if (gardenFound >= 5) {
+        save.gardenClaimed = true;
+        save.coins += 10;
+        writeArcadeSave(save);
+        renderTownPanel('🌟', 'Garden treasure found!', 'You found every hidden star. The garden says thank you!',
+          '<div class="duo-garden-celebration">🌷 ⭐ 🌼 ⭐ 🌷</div><p class="duo-town-message">You earned 10 town coins.</p><button type="button" class="duo-primary-btn" data-action="town">Back to town</button>');
+      } else {
+        render();
+      }
+    };
+    container.addEventListener('click', gardenHandler);
+    listeners.push(() => container.removeEventListener('click', gardenHandler));
+  };
+
+  const startBeachVolley = (game) => {
+    beachRound = 0;
+    beachScores = { 1: 0, 2: 0 };
+    beachNames = { 1: 'Player 1', 2: 'Player 2' };
+    let side = 0;
+    let currentTurn = 1;
+    const winds = ['← Left', '↑ Centre', '→ Right'];
+    let target = Math.floor(Math.random() * 3);
+    const render = () => {
+      const done = beachRound >= 10;
+      const status = done
+        ? '<div class="duo-pair-result"><span class="duo-kicker">BEACH RALLY COMPLETE</span><h2>' + (beachScores[1] === beachScores[2] ? 'A sunny tie!' : escapeHtml(beachScores[1] > beachScores[2] ? beachNames[1] : beachNames[2]) + ' wins the rally!') + '</h2>' +
+          '<div class="duo-pair-score-row"><span>' + escapeHtml(beachNames[1]) + '</span><strong>' + beachScores[1] + '</strong></div>' +
+          '<div class="duo-pair-score-row"><span>' + escapeHtml(beachNames[2]) + '</span><strong>' + beachScores[2] + '</strong></div>' +
+          '<button type="button" class="duo-primary-btn" data-beach-finish>Save match</button></div>'
+        : '<div class="duo-score-line"><span>Rally: <strong>' + (beachRound + 1) + ' / 10</strong></span><span>' + escapeHtml(beachNames[1]) + ': ' + beachScores[1] + ' · ' + escapeHtml(beachNames[2]) + ': ' + beachScores[2] + '</span></div>' +
+          '<div class="duo-beach-scene"><div class="duo-beach-sun">☀️</div><div class="duo-beach-ball">🏐</div><div class="duo-beach-net"></div></div>' +
+          '<div class="duo-pair-turn"><span class="duo-kicker">PLAYER ' + currentTurn + '’S TURN</span><strong>' + escapeHtml(beachNames[currentTurn]) + '</strong><p>Wind direction: ' + winds[target] + '. Choose the matching direction to keep the ball in play.</p></div>' +
+          '<div class="duo-beach-actions">' + winds.map((label, index) => '<button type="button" class="duo-pair-option" data-beach-hit="' + index + '">' + label + '</button>').join('') + '</div>';
+      renderTownPanel('🏐', 'Beach Ball Rally', 'A friendly two-player challenge on the sunny boardwalk.',
+        done ? status :
+          '<div class="duo-pair-setup"><label>Player 1<input id="duo-beach-p1" maxlength="18" value="' + escapeHtml(beachNames[1]) + '"></label><label>Player 2<input id="duo-beach-p2" maxlength="18" value="' + escapeHtml(beachNames[2]) + '"></label><button type="button" class="duo-primary-btn" data-beach-start>Start rally</button></div>');
+      if (!done && beachRound > 0) {
+        container.querySelector('.duo-game-area').innerHTML = status;
+      }
+    };
+    render();
+    const beachHandler = (event) => {
+      if (event.target.closest('[data-beach-start]')) {
+        beachNames = {
+          1: container.querySelector('#duo-beach-p1').value.trim().slice(0, 18) || 'Player 1',
+          2: container.querySelector('#duo-beach-p2').value.trim().slice(0, 18) || 'Player 2',
+        };
+        beachRound = 0;
+        currentTurn = 1;
+        target = Math.floor(Math.random() * 3);
+        render();
+        const area = container.querySelector('.duo-game-area');
+        area.innerHTML = '<div class="duo-score-line"><span>Rally: <strong>1 / 10</strong></span><span>' + escapeHtml(beachNames[1]) + ': 0 · ' + escapeHtml(beachNames[2]) + ': 0</span></div>' +
+          '<div class="duo-beach-scene"><div class="duo-beach-sun">☀️</div><div class="duo-beach-ball">🏐</div><div class="duo-beach-net"></div></div>' +
+          '<div class="duo-pair-turn"><span class="duo-kicker">PLAYER 1’S TURN</span><strong>' + escapeHtml(beachNames[1]) + '</strong><p>Wind direction: ' + winds[target] + '. Choose the matching direction.</p></div>' +
+          '<div class="duo-beach-actions">' + winds.map((label, index) => '<button type="button" class="duo-pair-option" data-beach-hit="' + index + '">' + label + '</button>').join('') + '</div>';
+        return;
+      }
+      if (event.target.closest('[data-beach-finish]')) {
+        finishGame(game.id, Math.max(beachScores[1], beachScores[2]) * 20, beachNames[1] + ': ' + beachScores[1] + ', ' + beachNames[2] + ': ' + beachScores[2] + '.');
+        return;
+      }
+      const hit = event.target.closest('[data-beach-hit]');
+      if (!hit || beachRound >= 10) return;
+      if (Number(hit.dataset.beachHit) === target) beachScores[currentTurn] += 1;
+      beachRound += 1;
+      if (beachRound < 10) {
+        currentTurn = currentTurn === 1 ? 2 : 1;
+        target = Math.floor(Math.random() * 3);
+      }
+      const area = container.querySelector('.duo-game-area');
+      if (beachRound >= 10) {
+        area.innerHTML =
+          '<div class="duo-pair-result"><span class="duo-kicker">BEACH RALLY COMPLETE</span><h2>' + (beachScores[1] === beachScores[2] ? 'A sunny tie!' : escapeHtml(beachScores[1] > beachScores[2] ? beachNames[1] : beachNames[2]) + ' wins the rally!') + '</h2>' +
+          '<div class="duo-pair-score-row"><span>' + escapeHtml(beachNames[1]) + '</span><strong>' + beachScores[1] + '</strong></div><div class="duo-pair-score-row"><span>' + escapeHtml(beachNames[2]) + '</span><strong>' + beachScores[2] + '</strong></div>' +
+          '<button type="button" class="duo-primary-btn" data-beach-finish>Save match</button></div>';
+        return;
+      }
+      area.innerHTML =
+        '<div class="duo-score-line"><span>Rally: <strong>' + (beachRound + 1) + ' / 10</strong></span><span>' + escapeHtml(beachNames[1]) + ': ' + beachScores[1] + ' · ' + escapeHtml(beachNames[2]) + ': ' + beachScores[2] + '</span></div>' +
+        '<div class="duo-beach-scene"><div class="duo-beach-sun">☀️</div><div class="duo-beach-ball">🏐</div><div class="duo-beach-net"></div></div>' +
+        '<div class="duo-pair-turn"><span class="duo-kicker">PLAYER ' + currentTurn + '’S TURN</span><strong>' + escapeHtml(beachNames[currentTurn]) + '</strong><p>Wind direction: ' + winds[target] + '. Choose the matching direction.</p></div>' +
+        '<div class="duo-beach-actions">' + winds.map((label, index) => '<button type="button" class="duo-pair-option" data-beach-hit="' + index + '">' + label + '</button>').join('') + '</div>';
+    };
+    container.addEventListener('click', beachHandler);
+    listeners.push(() => container.removeEventListener('click', beachHandler));
+  };
+
+  const openLocation = (location) => {
+    if (location === 'arcade') renderHub();
+    else if (location === 'bakery') openBakery();
+    else if (location === 'home') openHome();
+    else if (location === 'boutique') openBoutique();
+    else if (location === 'garden') openGarden();
+    else if (location === 'beach') startGame('beach-volley');
+  };
+
   const handleRootClick = (event) => {
     const button = event.target.closest('button');
     if (!button || !container.contains(button)) return;
+    if (button.dataset.location) {
+      stopGame();
+      openLocation(button.dataset.location);
+      return;
+    }
     if (button.dataset.game) {
       startGame(button.dataset.game);
       return;
     }
-    if (button.dataset.action === 'hub') {
+    if (button.dataset.action === 'town') {
+      stopGame();
+      renderTown();
+    } else if (button.dataset.action === 'hub') {
       stopGame();
       renderHub();
+    } else if (button.dataset.action === 'bakery-again') {
+      openBakery();
     } else if (button.dataset.action === 'exit') {
       stopGame();
       if (typeof onExitToHeartverse === 'function') onExitToHeartverse();
@@ -919,7 +1270,7 @@ export function mountDuoArcade(container, ctx = {}) {
   };
 
   container.addEventListener('click', handleRootClick);
-  renderHub();
+  renderTown();
 
   return () => {
     if (disposed) return;
