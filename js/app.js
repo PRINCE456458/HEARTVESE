@@ -710,10 +710,10 @@ function bootstrap() {
   if (progress.player.name) {
     refreshUniverseScreen();
     renderDoorsHub();
-    const resumeScreen =
-      progress.currentScreen && progress.currentScreen !== 'doorView' && screens[progress.currentScreen]
-        ? progress.currentScreen
-        : 'doors';
+    // Only restore screens that bootstrap can fully render synchronously.
+    // Mood, finale, 3D worlds and mini-games need mount functions and must not
+    // be restored as empty shells after a browser refresh.
+    const resumeScreen = progress.currentScreen === 'universe' ? 'universe' : 'doors';
     showScreen(resumeScreen, true);
   } else {
     showScreen('welcome', true);
