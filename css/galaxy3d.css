@@ -1,0 +1,360 @@
+/* ==========================================================================
+   HEARTVERSE: The Lost Galaxy — 3D Adventure HUD, Menus & Touch Controls
+   ========================================================================== */
+
+#screen-galaxy3d {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  padding: 0 !important;
+  overflow: hidden;
+  background: #04020a;
+}
+
+.g3d-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#g3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* ==================== LOADING OVERLAY ==================== */
+.g3d-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 35%, rgba(45, 18, 77, 0.9), rgba(5, 3, 12, 0.96));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.g3d-overlay.is-hidden {
+  display: none !important;
+}
+
+.g3d-menu-card {
+  width: min(560px, 100%);
+  padding: 34px 28px;
+  text-align: center;
+}
+
+.g3d-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 5vw, 3.2rem);
+  line-height: 1.08;
+  margin: 0 0 8px;
+  background: linear-gradient(135deg, #ffffff 15%, var(--accent-pink) 60%, var(--accent-lavender) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.g3d-subtitle {
+  margin: 0 0 24px;
+  color: var(--text-secondary);
+  font-size: 0.96rem;
+}
+
+.g3d-menu-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+.g3d-menu-buttons button {
+  width: 100%;
+}
+
+.g3d-loader-bar {
+  width: min(340px, 100%);
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin: 18px auto 10px;
+}
+
+.g3d-loader-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent-lavender), var(--accent-pink));
+  box-shadow: 0 0 16px var(--accent-pink);
+  transition: width 0.25s ease;
+}
+
+/* ==================== LEVEL SELECT GRID ==================== */
+.g3d-worlds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 16px 0 18px;
+  text-align: left;
+}
+
+.g3d-world-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: all 0.22s ease;
+}
+
+.g3d-world-card:not(:disabled):hover {
+  border-color: var(--accent-pink);
+  background: rgba(244, 167, 193, 0.14);
+  transform: translateY(-2px);
+}
+
+.g3d-world-card:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* ==================== IN-GAME HUD ==================== */
+.g3d-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.g3d-hud.is-hidden {
+  display: none !important;
+}
+
+.g3d-hud-top {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.g3d-hud-panel {
+  pointer-events: auto;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(12, 7, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.g3d-level-badge {
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-lavender);
+}
+
+.g3d-level-name {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--glow-white);
+  line-height: 1.15;
+}
+
+.g3d-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 0.84rem;
+}
+
+.g3d-mission-box {
+  max-width: 310px;
+  font-size: 0.82rem;
+}
+
+.g3d-mission-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.g3d-mission-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.g3d-mission-item.is-done {
+  color: #a5f3d0;
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.g3d-hud-actions {
+  pointer-events: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.g3d-interact-prompt {
+  position: absolute;
+  bottom: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(20, 10, 42, 0.88);
+  border: 1px solid var(--accent-pink);
+  color: var(--glow-white);
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: 0 0 24px rgba(244, 167, 193, 0.35);
+  pointer-events: auto;
+}
+
+.g3d-controls-hint {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(10, 6, 22, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.g3d-achievement-banner {
+  position: absolute;
+  top: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(45, 18, 77, 0.94), rgba(18, 10, 34, 0.94));
+  border: 1px solid #f7d08a;
+  color: #fff8e6;
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 20px rgba(247, 208, 138, 0.3);
+  animation: toastSlide 0.35s ease;
+}
+
+/* ==================== MOBILE JOYSTICK & TOUCH BUTTONS ==================== */
+.g3d-touch-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.g3d-joystick-zone {
+  position: absolute;
+  left: 20px;
+  bottom: 24px;
+  width: 122px;
+  height: 122px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(197, 168, 240, 0.35);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+
+.g3d-joystick-knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, var(--accent-pink));
+  box-shadow: 0 0 18px rgba(244, 167, 193, 0.55);
+  transform: translate(0px, 0px);
+  transition: transform 0.05s linear;
+}
+
+.g3d-touch-buttons {
+  position: absolute;
+  right: 20px;
+  bottom: 24px;
+  display: grid;
+  grid-template-columns: repeat(2, 62px);
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.g3d-touch-btn {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.26);
+  background: rgba(18, 10, 34, 0.72);
+  backdrop-filter: blur(10px);
+  color: var(--glow-white);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+
+.g3d-touch-btn.is-active,
+.g3d-touch-btn:active {
+  background: rgba(244, 167, 193, 0.34);
+  border-color: var(--accent-pink);
+  transform: scale(0.95);
+}
+
+.g3d-touch-jump {
+  grid-column: 2;
+  background: rgba(244, 167, 193, 0.24);
+  border-color: var(--accent-pink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .g3d-touch-layer.is-auto-hidden {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 760px) {
+  .g3d-controls-hint {
+    display: none;
+  }
+  .g3d-mission-box {
+    max-width: 210px;
+    font-size: 0.74rem;
+  }
+  .g3d-hud-top {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+  }
+}
