@@ -309,7 +309,21 @@ export function mountDuoArcade(container, ctx = {}) {
       'tic-tac-toe': startTicTacToe,
       'beach-volley': startBeachVolley,
     }[id];
-    if (setup) setup(game);
+    if (!setup) {
+      renderGameFrame(game, 'This mini-game is not available right now.', '<div class="duo-game-error"><strong>Game unavailable</strong><p>Please return to the game shelf and choose another game.</p><button class="duo-back-btn" type="button" data-action="hub">Back to game shelf</button></div>');
+      return;
+    }
+    try {
+      setup(game);
+    } catch (error) {
+      console.error('Mini-game failed to start:', id, error);
+      stopGame();
+      renderGameFrame(
+        game,
+        'The game stopped while loading. Your saved progress is safe.',
+        '<div class="duo-game-error" role="alert"><strong>Could not start ' + escapeHtml(game.title) + '</strong><p>' + escapeHtml(error?.message || 'Unexpected game startup error.') + '</p><button class="duo-back-btn" type="button" data-action="hub">Back to game shelf</button></div>'
+      );
+    }
   };
 
   const startMemory = (game) => {

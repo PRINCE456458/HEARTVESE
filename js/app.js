@@ -341,7 +341,8 @@ function openLostGalaxy3D() {
     return;
   }
 
-  showScreen('galaxy3d');
+  // A canvas created in a display:none screen can acquire a zero-sized drawing buffer.
+  showScreen('galaxy3d', true);
   root.innerHTML = '';
 
   try {
@@ -378,7 +379,8 @@ function openDuoArcade(initialLocation = null) {
     return;
   }
 
-  showScreen('duoArcade');
+  // Mount game UI only after its parent screen is visible.
+  showScreen('duoArcade', true);
   root.innerHTML = '';
 
   try {
@@ -688,10 +690,42 @@ function initGlobalListeners() {
   });
 }
 
+function showBootFailure(error) {
+  console.error('HEARTVERSE failed to initialise:', error);
+  Object.values(screens).forEach((screen) => screen?.classList.remove('is-active'));
+  screens.welcome?.classList.add('is-active');
+  hudEl?.classList.add('is-hidden');
+  document.getElementById('boot-loader')?.classList.add('is-done');
+
+  const main = document.getElementById('app-main');
+  if (!main) return;
+  main.querySelector('.hv-boot-error')?.remove();
+  const card = document.createElement('section');
+  card.className = 'hv-boot-error';
+  card.setAttribute('role', 'alert');
+  const heading = document.createElement('strong');
+  heading.textContent = 'Heartverse could not finish loading';
+  const detail = document.createElement('p');
+  detail.textContent = error?.message || 'A startup error stopped the game from opening.';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Reload Heartverse';
+  retry.addEventListener('click', () => window.location.reload());
+  card.append(heading, detail, retry);
+  main.appendChild(card);
+}
+
 function bootstrap() {
+  try {
   applyThemeToDom(config, progress.player);
-  cosmos = new CosmosScene(document.getElementById('cosmos-canvas'));
-  cosmos.setAccentColor(config.customAccent || progress.player.favColor || '#f4a7c1');
+  try {
+    cosmos = new CosmosScene(document.getElementById('cosmos-canvas'));
+    cosmos?.setAccentColor(config.customAccent || progress.player.favColor || '#f4a7c1');
+  } catch (error) {
+    // The ambient background is decorative; it must never prevent the main game UI from starting.
+    console.warn('HEARTVERSE background canvas unavailable; continuing without it.', error);
+    cosmos = null;
+  }
 
   soundEngine.configure({
     sfxEnabled: progress.sfxEnabled,
@@ -723,6 +757,9 @@ function bootstrap() {
     const loader = document.getElementById('boot-loader');
     if (loader) loader.classList.add('is-done');
   }, 650);
+  } catch (error) {
+    showBootFailure(error);
+  }
 }
 
 if (document.readyState === 'loading') {

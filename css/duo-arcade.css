@@ -832,3 +832,22 @@
   .duo-town-header-actions { align-items: flex-end; flex-direction: column; gap: 6px; }
   .duo-explore-3d-btn { min-height: 36px; padding: 7px 10px; font-size: .68rem; }
 }
+
+
+/* Visible recovery state for a mini-game that fails during setup. */
+.duo-game-error {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(520px, 100%);
+  margin: 24px auto;
+  padding: 28px;
+  border: 1px solid rgba(166, 139, 190, .25);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, .92);
+  color: #51445d;
+  text-align: center;
+  box-shadow: 0 16px 42px rgba(68, 48, 82, .12);
+}
+.duo-game-error strong { font-size: 1.1rem; }
+.duo-game-error p { margin: 0; color: #81758a; line-height: 1.55; overflow-wrap: anywhere; }

@@ -317,6 +317,55 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
 
   <!-- Application Scripts -->
+  <script>
+    // Runs before the application module so a failed import cannot strand the page on its loader.
+    (() => {
+      let recovered = false;
+      const recover = (message) => {
+        if (recovered) return;
+        const main = document.getElementById('app-main');
+        const welcome = document.getElementById('screen-welcome');
+        const loader = document.getElementById('boot-loader');
+        if (!main || !welcome) return;
+        recovered = true;
+        main.querySelectorAll('.screen').forEach((screen) => screen.classList.remove('is-active'));
+        welcome.classList.add('is-active');
+        document.getElementById('game-hud')?.classList.add('is-hidden');
+        loader?.classList.add('is-done');
+        if (!main.querySelector('.hv-boot-error')) {
+          const card = document.createElement('section');
+          card.className = 'hv-boot-error';
+          card.setAttribute('role', 'alert');
+          const title = document.createElement('strong');
+          title.textContent = 'Heartverse could not finish loading';
+          const detail = document.createElement('p');
+          detail.textContent = message || 'The game script did not start correctly.';
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.textContent = 'Reload Heartverse';
+          retry.addEventListener('click', () => window.location.reload());
+          card.append(title, detail, retry);
+          main.appendChild(card);
+        }
+        console.error('HEARTVERSE startup recovery:', message);
+      };
+      window.addEventListener('error', (event) => {
+        const target = event.target;
+        if (target?.tagName === 'SCRIPT' && /js\/app\.js/.test(target.src || '')) {
+          recover('The main game module could not be loaded. Check the deployed JavaScript files.');
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', (event) => {
+        recover(event.reason?.message || 'An unexpected startup promise failed.');
+      });
+      window.setTimeout(() => {
+        const loader = document.getElementById('boot-loader');
+        if (loader && !loader.classList.contains('is-done')) {
+          recover('The game did not finish starting. Reload the page and try again.');
+        }
+      }, 8000);
+    })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
