@@ -562,19 +562,24 @@ export function mountCozyTown3D(container, ctx = {}) {
 
       const resize = () => {
         if (!renderer || !camera || disposed) return;
-        const width = Math.max(1, container.clientWidth);
-        const height = Math.max(1, container.clientHeight);
+        const rect = container.getBoundingClientRect();
+        const width = Math.max(1, Math.round(rect.width || window.innerWidth || 1));
+        const height = Math.max(1, Math.round(rect.height || window.innerHeight || 1));
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
       };
+      // Resize once after the browser has committed the visible screen layout.
       resize();
+      window.requestAnimationFrame(() => {
+        if (!disposed) resize();
+      });
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(resize);
         resizeObserver.observe(container);
-      } else {
-        listen(window, 'resize', resize);
       }
+      // Keep the canvas fitted after viewport changes on both desktop and mobile.
+      listen(window, 'resize', resize);
 
       const cameraTarget = new THREE.Vector3();
       const cameraDesired = new THREE.Vector3();

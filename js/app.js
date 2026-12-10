@@ -408,7 +408,9 @@ function openCozyTown3D() {
     return;
   }
 
-  showScreen('cozyTown3D');
+  // This canvas must be mounted after its fixed viewport is visible; otherwise
+  // some browsers initialise WebGL at a zero/one-pixel size during the veil.
+  showScreen('cozyTown3D', true);
   root.innerHTML = '';
   try {
     activeCozyTownCleanup = mountCozyTown3D(root, {
