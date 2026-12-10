@@ -71,8 +71,16 @@ function writeArcadeSave(save) {
   }
 }
 
+export function addCozyTownCoins(amount = 0) {
+  const save = readArcadeSave();
+  const bonus = Math.max(0, Math.floor(Number(amount) || 0));
+  save.coins = Math.max(0, Number(save.coins) || 0) + bonus;
+  writeArcadeSave(save);
+  return save.coins;
+}
+
 export function mountDuoArcade(container, ctx = {}) {
-  const { player, onExitToHeartverse } = ctx;
+  const { player, onExitToHeartverse, onExplore3DTown, initialLocation } = ctx;
   let save = readArcadeSave();
   let activeGame = null;
   let gameFinished = false;
@@ -159,7 +167,7 @@ export function mountDuoArcade(container, ctx = {}) {
       '<div class="duo-arcade duo-town-view">' +
         '<header class="duo-topbar">' +
           '<button class="duo-back-btn" type="button" data-action="exit">← Back to Heartverse</button>' +
-          '<span class="duo-save-pill">🪙 ' + save.coins + ' town coins</span>' +
+          '<div class="duo-town-header-actions"><button class="duo-explore-3d-btn" type="button" data-action="explore-3d">✦ Explore 3D Town</button><span class="duo-save-pill">🪙 ' + save.coins + ' town coins</span></div>' +
         '</header>' +
         '<section class="duo-town-hero">' +
           '<div class="duo-town-welcome">' +
@@ -196,7 +204,7 @@ export function mountDuoArcade(container, ctx = {}) {
       '<div class="duo-arcade duo-town-panel-view">' +
         '<header class="duo-topbar">' +
           '<button class="duo-back-btn" type="button" data-action="town">← Back to town</button>' +
-          '<span class="duo-save-pill">🪙 ' + save.coins + ' coins</span>' +
+          '<div class="duo-town-header-actions"><button class="duo-explore-3d-btn" type="button" data-action="explore-3d">✦ Explore 3D Town</button><span class="duo-save-pill">🪙 ' + save.coins + ' coins</span></div>' +
         '</header>' +
         '<section class="duo-game-panel">' +
           '<div class="duo-game-heading"><span class="duo-game-heading-icon">' + icon + '</span><div><span class="duo-kicker">PIP &amp; MOCHI TOWN</span><h1>' + title + '</h1><p>' + helper + '</p></div></div>' +
@@ -1258,7 +1266,10 @@ export function mountDuoArcade(container, ctx = {}) {
       startGame(button.dataset.game);
       return;
     }
-    if (button.dataset.action === 'town') {
+    if (button.dataset.action === 'explore-3d') {
+      stopGame();
+      if (typeof onExplore3DTown === 'function') onExplore3DTown();
+    } else if (button.dataset.action === 'town') {
       stopGame();
       renderTown();
     } else if (button.dataset.action === 'hub') {
@@ -1273,7 +1284,8 @@ export function mountDuoArcade(container, ctx = {}) {
   };
 
   container.addEventListener('click', handleRootClick);
-  renderTown();
+  if (initialLocation) openLocation(initialLocation);
+  else renderTown();
 
   return () => {
     if (disposed) return;

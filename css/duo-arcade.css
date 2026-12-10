@@ -800,3 +800,35 @@
   .duo-beach-actions { grid-template-columns:1fr; }
   .duo-outfit-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+
+/* 3D free-roam entry points */
+.duo-town-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.duo-explore-3d-btn {
+  min-height: 42px;
+  padding: 9px 15px;
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 999px;
+  background: linear-gradient(120deg, #9c82d3, #d99ab9);
+  color: #fff;
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 900;
+  box-shadow: 0 8px 20px rgba(150,112,180,.18);
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.duo-explore-3d-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(150,112,180,.26);
+}
+@media (max-width: 640px) {
+  .duo-town-header-actions { align-items: flex-end; flex-direction: column; gap: 6px; }
+  .duo-explore-3d-btn { min-height: 36px; padding: 7px 10px; font-size: .68rem; }
+}

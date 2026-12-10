@@ -23,6 +23,7 @@ import { renderFinalScreen } from './final.js';
 import { openCreatorAdminModal } from './admin.js';
 import { mountLostGalaxy3D } from './galaxy3d/ui.js';
 import { mountDuoArcade } from './duo-arcade.js';
+import { mountCozyTown3D } from './cozy-town-3d.js';
 
 const DOOR_META = [
   {
@@ -64,6 +65,7 @@ let activeChamberCleanup = null;
 let activeMoodCleanup = null;
 let activeGalaxyCleanup = null;
 let activeDuoArcadeCleanup = null;
+let activeCozyTownCleanup = null;
 
 // DOM Elements
 const screens = {
@@ -75,6 +77,7 @@ const screens = {
   final: document.getElementById('screen-final'),
   galaxy3d: document.getElementById('screen-galaxy3d'),
   duoArcade: document.getElementById('screen-duo-arcade'),
+  cozyTown3D: document.getElementById('screen-cozy-town-3d'),
 };
 
 const hudEl = document.getElementById('game-hud');
@@ -124,6 +127,11 @@ function clearActiveSubCleanups() {
     activeDuoArcadeCleanup = null;
     cleanup();
   }
+  if (activeCozyTownCleanup) {
+    const cleanup = activeCozyTownCleanup;
+    activeCozyTownCleanup = null;
+    cleanup();
+  }
 }
 
 function showScreen(key, skipVeil = false) {
@@ -134,12 +142,12 @@ function showScreen(key, skipVeil = false) {
       el.classList.toggle('is-active', k === key);
     });
     // Do not persist the transient 3D canvas screen; restore the normal hub after reload.
-    if (key !== 'galaxy3d' && key !== 'duoArcade') {
+    if (key !== 'galaxy3d' && key !== 'duoArcade' && key !== 'cozyTown3D') {
       progress.currentScreen = key;
       saveProgress(progress);
     }
 
-    const showHud = key !== 'welcome' && key !== 'galaxy3d' && key !== 'duoArcade' && Boolean(progress.player.name);
+    const showHud = key !== 'welcome' && key !== 'galaxy3d' && key !== 'duoArcade' && key !== 'cozyTown3D' && Boolean(progress.player.name);
     hudEl.classList.toggle('is-hidden', !showHud);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -348,7 +356,7 @@ function openLostGalaxy3D() {
 }
 
 
-function openDuoArcade() {
+function openDuoArcade(initialLocation = null) {
   if (!progress.player.name) {
     showToast('Enter your universe first to visit the Playhouse.');
     showScreen('welcome');
@@ -368,6 +376,8 @@ function openDuoArcade() {
   try {
     activeDuoArcadeCleanup = mountDuoArcade(root, {
       player: { ...progress.player },
+      initialLocation,
+      onExplore3DTown: openCozyTown3D,
       onExitToHeartverse: () => {
         renderDoorsHub();
         showScreen('doors');
@@ -380,6 +390,41 @@ function openDuoArcade() {
       renderDoorsHub();
       showScreen('doors');
     });
+  }
+}
+
+
+function openCozyTown3D() {
+  if (!progress.player.name) {
+    showToast('Enter your universe first to visit Cozy Town.');
+    showScreen('welcome');
+    return;
+  }
+
+  soundEngine.playSfx('unlock');
+  const root = document.getElementById('cozy-town-3d-root');
+  if (!root) {
+    showToast('The 3D town screen is unavailable. Please reload the page.');
+    return;
+  }
+
+  showScreen('cozyTown3D');
+  root.innerHTML = '';
+  try {
+    activeCozyTownCleanup = mountCozyTown3D(root, {
+      player: { ...progress.player },
+      showToast,
+      onVisit: (location) => openDuoArcade(location),
+      onExitToPlayhouse: () => openDuoArcade(),
+      onExitToHeartverse: () => {
+        renderDoorsHub();
+        showScreen('doors');
+      },
+    });
+  } catch (error) {
+    console.error('Unable to open Cozy Town 3D:', error);
+    root.innerHTML = '<div class="ct3d-fallback"><h2>Cozy Town could not start</h2><p>Please return to the Playhouse and try again.</p><button id="ct3d-return-fallback" type="button">Back to Playhouse</button></div>';
+    root.querySelector('#ct3d-return-fallback')?.addEventListener('click', () => openDuoArcade());
   }
 }
 

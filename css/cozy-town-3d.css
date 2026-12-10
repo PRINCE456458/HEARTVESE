@@ -1,0 +1,68 @@
+/* HEARTVERSE — original Pip & Mochi 3D town */
+#screen-cozy-town-3d { position: fixed; inset: 0; z-index: 320; padding: 0 !important; overflow: hidden; background: #b8dce9; }
+#cozy-town-3d-root { position: relative; width: 100%; height: 100%; min-height: 100vh; min-height: 100dvh; overflow: hidden; }
+.ct3d-shell { position: relative; width: 100%; height: 100%; min-height: 100vh; min-height: 100dvh; overflow: hidden; color: #4b4056; font-family: 'Plus Jakarta Sans', sans-serif; user-select: none; -webkit-user-select: none; }
+#ct3d-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+.ct3d-hud { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.ct3d-topbar { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ct3d-brand-panel, .ct3d-right-panel { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.8); border-radius: 19px; background: rgba(255,255,255,.78); box-shadow: 0 12px 34px rgba(80,91,112,.12); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); pointer-events: auto; }
+.ct3d-brand-panel > div { display: grid; gap: 2px; }
+.ct3d-brand-panel strong { color: #51415c; font-size: .9rem; letter-spacing: -.02em; }
+.ct3d-brand-panel small { color: #93839a; font-size: .66rem; }
+.ct3d-nav-btn { min-height: 39px; padding: 8px 13px; border: 1px solid rgba(151,127,165,.18); border-radius: 13px; background: #fff; color: #735c82; font: inherit; font-size: .74rem; font-weight: 800; cursor: pointer; transition: transform .18s ease, background .18s ease; }
+.ct3d-nav-btn:hover { transform: translateY(-1px); background: #fff9fc; }
+.ct3d-coins { padding: 9px 12px; border-radius: 13px; background: #fff5db; color: #9a7433; font-size: .78rem; font-weight: 900; white-space: nowrap; }
+.ct3d-character-picker { position: absolute; top: 93px; left: max(16px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 6px; padding: 7px 9px; border: 1px solid rgba(255,255,255,.8); border-radius: 15px; background: rgba(255,255,255,.76); box-shadow: 0 8px 25px rgba(80,91,112,.1); backdrop-filter: blur(12px); pointer-events: auto; }
+.ct3d-character-picker span { padding: 0 5px; color: #9787a0; font-size: .67rem; font-weight: 800; }
+.ct3d-character-picker button { min-height: 34px; padding: 6px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #71617c; font: inherit; font-size: .73rem; font-weight: 800; cursor: pointer; }
+.ct3d-character-picker button.is-selected { border-color: #e8d9f0; background: #f1e8fa; color: #7352a0; }
+.ct3d-visit-prompt { position: absolute; left: 50%; bottom: 100px; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 28px); padding: 10px 11px 10px 16px; border: 1px solid rgba(255,255,255,.86); border-radius: 18px; background: rgba(255,255,255,.91); box-shadow: 0 14px 34px rgba(77,75,100,.17); transform: translateX(-50%); pointer-events: auto; backdrop-filter: blur(12px); }
+.ct3d-visit-prompt.is-hidden { display: none; }
+.ct3d-visit-prompt span { color: #62526d; font-size: .85rem; font-weight: 900; white-space: nowrap; }
+.ct3d-visit-prompt button { min-height: 39px; padding: 8px 14px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #a98bda, #e9a9c5); color: #fff; font: inherit; font-size: .77rem; font-weight: 900; cursor: pointer; }
+.ct3d-visit-prompt kbd { margin-left: 5px; padding: 2px 5px; border: 1px solid rgba(255,255,255,.38); border-radius: 5px; background: rgba(255,255,255,.17); font: inherit; font-size: .65rem; }
+.ct3d-controls-hint { position: absolute; left: 50%; bottom: 25px; padding: 9px 15px; border: 1px solid rgba(255,255,255,.76); border-radius: 999px; background: rgba(255,255,255,.73); color: #75677e; font-size: .68rem; font-weight: 800; white-space: nowrap; transform: translateX(-50%); box-shadow: 0 8px 24px rgba(80,91,112,.1); }
+.ct3d-status { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: 25px; max-width: min(320px, 38vw); padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.68); color: #897a91; font-size: .66rem; text-align: right; pointer-events: none; }
+.ct3d-mobile-controls { display: none; }
+.ct3d-loading { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.9), rgba(231,235,255,.93)); color: #5a4b67; text-align: center; transition: opacity .25s ease; }
+.ct3d-loading.is-hidden { opacity: 0; pointer-events: none; }
+.ct3d-loader-orb { display: grid; width: 58px; height: 58px; place-items: center; border: 1px solid rgba(255,255,255,.9); border-radius: 22px; background: linear-gradient(135deg, #c7b4ef, #f3b7cc); color: white; font-size: 1.7rem; box-shadow: 0 13px 35px rgba(147,116,179,.22); animation: ct3dPulse 1.7s ease-in-out infinite; }
+.ct3d-loading strong { font-size: 1.1rem; }
+.ct3d-loading > span { max-width: 390px; color: #8d7d96; font-size: .82rem; line-height: 1.5; }
+.ct3d-loading.is-error { background: rgba(244,238,250,.96); }
+.ct3d-error-actions { display: flex; gap: 10px; margin-top: 10px; }
+.ct3d-error-actions button, .ct3d-fallback button { min-height: 42px; padding: 9px 16px; border: 0; border-radius: 12px; background: #987acb; color: white; font: inherit; font-weight: 800; cursor: pointer; }
+.ct3d-error-actions button + button { background: #fff; color: #765f89; }
+.ct3d-fallback { display: grid; min-height: 100vh; place-content: center; justify-items: center; gap: 10px; padding: 24px; background: #f2ecfa; color: #5a4b67; text-align: center; }
+.ct3d-fallback p { color: #8d7d96; }
+@keyframes ct3dPulse { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-7px) rotate(4deg); } }
+@media (max-width: 760px) {
+  .ct3d-topbar { top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; gap: 6px; }
+  .ct3d-brand-panel, .ct3d-right-panel { gap: 6px; padding: 7px; border-radius: 15px; }
+  .ct3d-brand-panel strong { font-size: .74rem; }
+  .ct3d-brand-panel small { display: none; }
+  .ct3d-nav-btn { min-height: 35px; padding: 7px 9px; font-size: .66rem; }
+  .ct3d-coins { padding: 8px 9px; font-size: .68rem; }
+  .ct3d-character-picker { top: 67px; left: 9px; padding: 5px 6px; }
+  .ct3d-character-picker span { font-size: .6rem; }
+  .ct3d-character-picker button { min-height: 31px; padding: 5px 8px; font-size: .68rem; }
+  .ct3d-visit-prompt { bottom: 118px; gap: 8px; padding: 8px; }
+  .ct3d-visit-prompt span { font-size: .74rem; }
+  .ct3d-visit-prompt button { min-height: 36px; padding: 7px 10px; font-size: .69rem; }
+  .ct3d-controls-hint { display: none; }
+  .ct3d-status { right: 8px; bottom: 9px; max-width: 42vw; padding: 6px 8px; font-size: .58rem; }
+  .ct3d-mobile-controls { position: absolute; inset: auto 10px max(13px, env(safe-area-inset-bottom)); display: flex; align-items: end; justify-content: space-between; pointer-events: none; }
+  .ct3d-joystick { position: relative; width: 116px; height: 116px; border: 1px solid rgba(255,255,255,.86); border-radius: 50%; background: rgba(255,255,255,.42); box-shadow: 0 8px 24px rgba(80,91,112,.13); backdrop-filter: blur(7px); touch-action: none; pointer-events: auto; }
+  .ct3d-joystick span { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; border: 2px solid rgba(255,255,255,.92); border-radius: 50%; background: linear-gradient(145deg, #c5b1e9, #e9a7c5); box-shadow: 0 5px 14px rgba(96,75,120,.2); transform: translate(-50%, -50%); }
+  .ct3d-mobile-actions { display: flex; flex-direction: column; gap: 9px; pointer-events: auto; }
+  .ct3d-mobile-actions button { min-width: 76px; min-height: 44px; border: 1px solid rgba(255,255,255,.9); border-radius: 15px; background: rgba(255,255,255,.82); color: #745d87; font: inherit; font-size: .68rem; font-weight: 900; box-shadow: 0 7px 20px rgba(80,91,112,.12); }
+  .ct3d-mobile-actions button.is-active { background: #a88bd5; color: #fff; }
+}
+@media (max-width: 390px) {
+  .ct3d-brand-panel { gap: 5px; }
+  .ct3d-brand-panel > div { display: none; }
+  .ct3d-home-btn { display: none; }
+  .ct3d-joystick { width: 102px; height: 102px; }
+  .ct3d-visit-prompt { max-width: calc(100% - 16px); }
+}
+@media (prefers-reduced-motion: reduce) { .ct3d-loader-orb { animation: none; } .ct3d-nav-btn { transition: none; } }
