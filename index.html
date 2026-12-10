@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HEARTVERSE — A Little World Made Just for You</title>
+  <meta name="description" content="Heartverse is an interactive cosmic romantic adventure crafted just for you." />
+  <meta name="theme-color" content="#0b0714" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+</head>
+<body>
+  <!-- Boot / Starlight Preloader -->
+  <div id="boot-loader" class="boot-loader" aria-live="polite">
+    <div class="boot-constellation">
+      <svg viewBox="0 0 120 120" class="boot-svg" aria-hidden="true">
+        <circle cx="60" cy="60" r="46" class="boot-ring" />
+        <path d="M60 88C60 88 26 67 26 44C26 33.5 34.4 25 44.8 25C51.2 25 56.8 28.2 60 33.1C63.2 28.2 68.8 25 75.2 25C85.6 25 94 33.5 94 44C94 67 60 88 60 88Z" class="boot-heart" />
+      </svg>
+      <p class="boot-text">Aligning your stars...</p>
+    </div>
+  </div>
+
+  <!-- Global Background Canvas (Three.js + 2D Fallback) -->
+  <div id="cosmos-stage" class="cosmos-stage" aria-hidden="true">
+    <canvas id="cosmos-canvas"></canvas>
+    <div class="nebula-aura nebula-aura-1"></div>
+    <div class="nebula-aura nebula-aura-2"></div>
+    <div class="nebula-aura nebula-aura-3"></div>
+  </div>
+
+  <!-- Screen Transition Veil -->
+  <div id="transition-veil" class="transition-veil" aria-hidden="true"></div>
+
+  <!-- Persistent Top HUD (Visible after Welcome Screen) -->
+  <header id="game-hud" class="game-hud is-hidden" role="banner">
+    <div class="hud-left">
+      <button id="hud-home-btn" class="hud-brand" type="button" title="Return to Mystery Doors">
+        <span class="hud-logo-dot"></span>
+        <span class="hud-title">HEARTVERSE</span>
+      </button>
+      <span id="hud-player-pill" class="hud-player-pill"></span>
+    </div>
+
+    <div class="hud-center" aria-label="Adventure Progress">
+      <div class="progress-track-wrap">
+        <div class="progress-meta">
+          <span id="hud-doors-label">0 / 5 Doors</span>
+          <span class="dot-sep">•</span>
+          <span id="hud-stars-label" class="stars-badge">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>
+            <span id="hud-stars-count">0</span>
+          </span>
+        </div>
+        <div class="progress-bar">
+          <div id="hud-progress-fill" class="progress-fill" style="width: 0%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button id="hud-mood-btn" class="hud-icon-btn" type="button" title="Mood Sanctuary">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <span class="hud-btn-label">Mood</span>
+      </button>
+      <button id="hud-music-btn" class="hud-icon-btn" type="button" aria-pressed="false" title="Toggle Background Music">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <span class="hud-btn-label" id="hud-music-label">Music Off</span>
+      </button>
+      <button id="hud-sfx-btn" class="hud-icon-btn" type="button" aria-pressed="true" title="Toggle Sound Effects">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <span class="hud-btn-label" id="hud-sfx-label">SFX On</span>
+      </button>
+      <button id="hud-admin-btn" class="hud-icon-btn" type="button" title="Creator Customization Mode">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button id="hud-reset-btn" class="hud-icon-btn hud-danger-btn" type="button" title="Reset Game Progress">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Viewport -->
+  <main id="app-main" class="app-main">
+
+    <!-- ==================== SCREEN 1: PERSONAL WELCOME ==================== -->
+    <section id="screen-welcome" class="screen is-active" aria-labelledby="welcome-heading">
+      <div class="welcome-layout">
+        <div class="glass-card welcome-card">
+          <div class="welcome-eyebrow">
+            <span class="spark-line"></span>
+            <span>PRIVATE CONSTELLATION</span>
+            <span class="spark-line"></span>
+          </div>
+          <h1 id="welcome-heading" class="hero-title">Welcome to Heartverse</h1>
+          <p id="welcome-subtitle" class="hero-subtitle">A little universe made just for you.</p>
+
+          <form id="welcome-form" class="welcome-form" novalidate>
+            <div class="field-group">
+              <label for="input-name" class="field-label">What should I call you? <span class="req-star">*</span></label>
+              <input id="input-name" name="name" type="text" maxlength="32" autocomplete="given-name" placeholder="Your name..." required />
+              <p id="name-error" class="field-error" role="alert"></p>
+            </div>
+
+            <div class="field-group">
+              <label for="input-nickname" class="field-label">What nickname do you like? <span class="optional-tag">Optional</span></label>
+              <input id="input-nickname" name="nickname" type="text" maxlength="28" placeholder="A favourite nickname..." />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">What's your favourite colour?</label>
+              <div id="color-swatches" class="color-swatches" role="radiogroup" aria-label="Favourite colour">
+                <button type="button" class="swatch-btn is-selected" data-color="#f4a7c1" data-name="Soft Rose" style="--swatch:#f4a7c1" aria-label="Soft Rose"></button>
+                <button type="button" class="swatch-btn" data-color="#c5a8f0" data-name="Dreamy Lavender" style="--swatch:#c5a8f0" aria-label="Dreamy Lavender"></button>
+                <button type="button" class="swatch-btn" data-color="#9be7ff" data-name="Starlight Blue" style="--swatch:#9be7ff" aria-label="Starlight Blue"></button>
+                <button type="button" class="swatch-btn" data-color="#f7d08a" data-name="Warm Gold" style="--swatch:#f7d08a" aria-label="Warm Gold"></button>
+                <button type="button" class="swatch-btn" data-color="#a5f3d0" data-name="Aurora Mint" style="--swatch:#a5f3d0" aria-label="Aurora Mint"></button>
+                <label class="swatch-custom" title="Pick custom colour">
+                  <input id="input-fav-color" type="color" value="#f4a7c1" aria-label="Custom favourite colour" />
+                  <span>+</span>
+                </label>
+              </div>
+              <span id="selected-color-label" class="field-hint">Starlight tint: Soft Rose</span>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">How are you feeling today?</label>
+              <div id="welcome-mood-pills" class="mood-pills" role="radiogroup" aria-label="Current mood">
+                <button type="button" class="mood-pill is-selected" data-mood="Happy">Happy</button>
+                <button type="button" class="mood-pill" data-mood="Excited">Excited</button>
+                <button type="button" class="mood-pill" data-mood="Curious">Curious</button>
+                <button type="button" class="mood-pill" data-mood="Bored">Bored</button>
+                <button type="button" class="mood-pill" data-mood="Sad">Sad</button>
+              </div>
+            </div>
+
+            <div class="welcome-actions">
+              <button type="submit" class="btn-glow btn-primary-glow btn-lg">
+                <span>Enter My Universe</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+          </form>
+
+          <div class="welcome-footer-links">
+            <button id="welcome-admin-link" type="button" class="text-link">Creator Customization</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 2: THE MAGICAL UNIVERSE ==================== -->
+    <section id="screen-universe" class="screen" aria-labelledby="universe-greeting">
+      <div class="universe-stage">
+        <div class="universe-content">
+          <p id="universe-greeting" class="universe-greeting"></p>
+          <h2 class="universe-title">Your universe is ready.<br/>Shall we begin?</h2>
+
+          <div id="magical-portal" class="magical-portal" role="button" tabindex="0" aria-label="Magical Portal — Begin Our Adventure">
+            <div class="portal-ring portal-ring-outer"></div>
+            <div class="portal-ring portal-ring-mid"></div>
+            <div class="portal-ring portal-ring-inner"></div>
+            <div class="portal-core">
+              <div class="portal-shimmer"></div>
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" />
+              </svg>
+            </div>
+          </div>
+
+          <p class="universe-hint">Drag anywhere to drift through the cosmos — or step through the portal</p>
+
+          <button id="begin-adventure-btn" class="btn-glow btn-primary-glow btn-lg" type="button">
+            <span>Begin Our Adventure</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: MYSTERY DOORS HUB ==================== -->
+    <section id="screen-doors" class="screen" aria-labelledby="doors-heading">
+      <div class="container-wide">
+        <div class="section-header">
+          <span class="section-kicker">FIVE PORTALS OF WONDER</span>
+          <h2 id="doors-heading" class="section-title">Mystery Doors</h2>
+          <p id="doors-subtitle" class="section-desc">Each door holds a crafted experience. Complete each chamber to gather starlight and unlock what awaits at the end.</p>
+        </div>
+
+        <div id="doors-grid" class="doors-grid" role="list">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+
+        <div id="doors-footer-cta" class="doors-footer-cta">
+          <button id="open-mood-from-hub" class="btn-glass" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <span>Visit Mood Sanctuary</span>
+          </button>
+          <button id="open-final-btn" class="btn-glow btn-primary-glow is-locked" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+            <span id="open-final-label">Unlock All 5 Doors for the Secret Surprise</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== DOOR CHAMBER (ACTIVE DOOR VIEW) ==================== -->
+    <section id="screen-door-view" class="screen" aria-live="polite">
+      <div class="container-chamber">
+        <div class="chamber-topbar">
+          <button id="back-to-doors-btn" class="btn-glass btn-sm" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>Back to Mystery Doors</span>
+          </button>
+          <div id="chamber-badge" class="chamber-badge"></div>
+        </div>
+        <div id="chamber-root" class="chamber-root">
+          <!-- Active Door module renders here -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 4: MOOD EXPERIENCE ==================== -->
+    <section id="screen-mood" class="screen" aria-labelledby="mood-heading">
+      <div class="container-chamber">
+        <div class="chamber-topbar">
+          <button id="mood-back-btn" class="btn-glass btn-sm" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            <span>Back to Universe</span>
+          </button>
+          <span class="chamber-badge">Mood Sanctuary</span>
+        </div>
+
+        <div class="glass-card mood-shell">
+          <div class="section-header compact">
+            <span class="section-kicker">EMOTIONAL RESONANCE</span>
+            <h2 id="mood-heading" class="section-title">How does your heart feel right now?</h2>
+            <p class="section-desc">Choose a mood for a gentle, personalized mini-experience.</p>
+          </div>
+
+          <div id="mood-selector-bar" class="mood-selector-bar" role="tablist" aria-label="Select mood">
+            <!-- Rendered by mood.js -->
+          </div>
+
+          <div id="mood-stage" class="mood-stage">
+            <!-- Interactive mood mini-activity rendered by mood.js -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FINAL SCREEN: SECRET SURPRISE ==================== -->
+    <section id="screen-final" class="screen" aria-labelledby="final-heading">
+      <div id="final-root" class="final-root">
+        <!-- Rendered by final.js -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODALS (CREATOR ADMIN / RESET / CONFIRM) ==================== -->
+  <div id="modal-backdrop" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel glass-card">
+      <div class="modal-header">
+        <h3 id="modal-title" class="modal-title">Dialog</h3>
+        <button id="modal-close-btn" class="modal-close" type="button" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <!-- Libraries (CDN with clean fallback handling in JS) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+
+  <!-- Application Scripts -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
